@@ -1,0 +1,67 @@
+<template>
+        <template if:true={editNotesModalActive}>                        
+                <c-v2sa-edit-notes participant={participant} onmodalclosed={handleEditNotesModalClose}></c-v2sa-edit-notes>
+        </template>
+        <div class="slds-has-dividers_around-space" style="width: calc(100% - 68px);display: inline-block;margin: 10px 0px 0px 0px; vertical-align: middle;">
+                <div class="slds-item">                  
+                        <div if:true={participant.isInternal} style="display: inline; margin-right: 10px;">
+                                <img width="40px" src={participant.profilePicUrl} style="border-radius: 50%;"/>
+                        </div>
+                        <div if:false={participant.isInternal} style="display: inline; margin-right: 10px;">
+                                <!-- <lightning-icon icon-name="action:add_contact"
+                                        size="small" alternative-text="Contact icon" ></lightning-icon> -->
+
+                                <lightning-icon icon-name={externalIcon}
+                                        size="small" alternative-text="External icon" ></lightning-icon>
+                        </div>
+                        
+                        <div style="vertical-align: middle;display: inline-block;width: calc(100% - 50px);">
+                                <a style="display: block;" target="_self" href={participantUrl}>{participant.Name}</a>  
+                                <div title={concatTitleAcc} style="text-overflow: ellipsis;overflow: hidden;white-space: nowrap;">
+                                        <span>{concatTitleAcc}</span>
+                                </div>                      
+                               
+                        </div>
+                </div>
+        </div>
+        <div style="display: inline-block;margin-top: 10px;margin-left: 2px;vertical-align: middle;">
+                <div if:true={showNotes}>
+                        <div style="right: 13rem;position: absolute;">
+                     
+                                <section id="Notes" 
+                                        class="slds-popover" 
+                                        role="dialog" 
+                                        aria-describedby="dialog-body-id-16" 
+                                        aria-labelledby="dialog-heading-id-16" 
+                                        style="right: -10.4rem; width: 14rem; z-index:5;">                                                                
+                                        <header class="slds-popover__header">
+                                        <h2 id="dialog-heading-id-16" class="slds-text-heading_small">Notes</h2>
+                                        </header>
+                                        <div class="slds-popover__body" id="dialog-body-id-16">
+                                                {notes}
+                                        </div>
+                                </section>
+                        </div>
+                </div>
+                <div if:true={participant.isSelected} class="icon-visible">
+                        <lightning-icon onclick={removeParticipant} style="float:left; margin-left: 3px;cursor: pointer;" class="icon-hidden"
+                        icon-name="action:delete" size="xx-small" alternative-text="Remove"></lightning-icon>
+        
+                        <lightning-icon onclick={removeParticipant} style="float:left; margin-left: 3px;cursor: pointer;" class="check-icon"
+                                icon-name="action:check" size="xx-small" alternative-text="Remove"></lightning-icon>
+                </div>
+               
+             
+                <template if:true={participant.isSelected}>
+                        <template if:true={participant.isInternal}>
+                                <a class="notes-icon" onclick={showInternalParticipantEdition} onmouseenter={showNotesValue} onmouseleave={hideNotesValue}>
+                                        <lightning-icon icon-name="action:new_note" size="xx-small" alternative-text="Notes"></lightning-icon>
+                                </a>
+                        </template>   
+                </template>
+                   
+                <template if:false={participant.isSelected}>                        
+                        <a style="margin-left: 3px;" onclick={addParticipant}><lightning-icon icon-name="action:add_relationship" size="xx-small" alternative-text="Add"></lightning-icon></a>
+                </template>
+        </div>
+</template>

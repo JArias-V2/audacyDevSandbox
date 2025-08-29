@@ -1,0 +1,14 @@
+<template>
+    <template if:true={isSyncing}>
+        <div class="spinner-container min_size_screen">
+            <div class="spinner"></div>
+        </div>
+    </template>
+
+    <template if:false={isSyncing}>
+        <div class="container">
+            <lightning-button label="Sync Advisr Campaign" onclick={syncAdvisr}></lightning-button>
+        </div>
+    </template>
+
+</template>

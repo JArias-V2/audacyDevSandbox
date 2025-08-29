@@ -1,0 +1,79 @@
+<template>
+    <div class="slds-form-element">
+        <label class="slds-form-element__label" for="combobox">{label}</label>
+        <div class="slds-form-element__control">
+            <div class={getContainerClass}>
+                <div class={getDropdownClass} aria-expanded={isExpanded} aria-haspopup="listbox" role="combobox">
+
+                    <!-- Search input start -->
+                    <div class={getComboboxClass} role="none">
+                        
+                        
+                        
+                        <!-- Text input -->
+                        <input type="text" class={getInputClass}
+                            aria-autocomplete="list" aria-controls="listbox" autocomplete="off"
+                            role="textbox" id="combobox" placeholder={placeholder}
+                            value={getInputValue} onfocus={handleFocus} onblur={handleBlur} oninput={handleInput}></input>
+
+                        <!-- Spinner -->
+                        <div role="presentation" class="slds-hide slds-input__icon slds-input__icon_right slds-is-relative">
+                            <div role="status" class="slds-spinner slds-spinner_xx-small slds-spinner_delayed">
+                                <span class="slds-assistive-text">Loading</span>
+                                <div class="slds-spinner__dot-a"></div>
+                                <div class="slds-spinner__dot-b"></div>
+                            </div>
+                        </div>
+
+                        <!-- Search icon -->
+                        <lightning-icon icon-name="utility:search" size="x-small" alternative-text="Search icon"
+                            class={getSearchIconClass}></lightning-icon>
+
+                        
+                    </div>
+                    <!-- Search input end -->
+
+
+                    <!-- Result list box start -->
+                    <div id="listbox" role="listbox" onclick={handleComboboxClick}>
+                        <ul class={getListboxClass} role="presentation">
+                            <div onclick={viewAllOptions}>
+                                <div class="searchButton itemContainer slds-lookup__item-action--label slds-text-link--reset slds-grid slds-grid--vertical-align-center slds-truncate forceSearchInputLookupDesktopActionItem lookup__header" role="option">
+                                        <lightning-icon class="itemIcon slds-icon slds-icon--x-small slds-m-left--x-small slds-icon-text-default slds-button__icon slds-icon-utility-search slds-icon_container forceIcon" icon-name="utility:search" size="x-small" alternative-text="Search icon">
+                                        </lightning-icon>
+                                        <span><q>{searchTerm}</q> in Users, Contacts, and Leads</span>
+                                </div>
+                            </div>
+                            <template for:each={searchResults} for:item="result">
+                                <li key={result.id} role="presentation" class="slds-listbox__item">
+                                    <span class="slds-media slds-listbox__option slds-listbox__option_entity slds-listbox__option_has-meta"
+                                        role="option" onclick={handleResultClick} data-recordid={result.id}>
+                                        <span class="slds-media__figure">
+                                            <lightning-icon icon-name={result.icon}
+                                                size="small" alternative-text="Result item icon" ></lightning-icon>
+                                        </span>
+                                        <span class="slds-media__body">
+                                            <span class="slds-listbox__option-text slds-listbox__option-text_entity">{result.title}</span>
+                                            <span class="slds-listbox__option-meta slds-listbox__option-meta_entity">{result.subtitle}</span>
+                                        </span>
+                                    </span>
+                                </li>
+                            </template>
+
+                        </ul>
+                    </div>
+                    <!-- Result list box end -->
+
+                </div>
+            </div>
+
+            
+                        
+            <!-- Errors start -->
+            <template for:each={errors} for:item="error">
+                <label key={error.id} role="alert" class="slds-form-element__label slds-m-top_xx-small form-error">{error.message}</label>
+            </template>
+            <!-- Errors end -->
+        </div>
+    </div>
+</template>

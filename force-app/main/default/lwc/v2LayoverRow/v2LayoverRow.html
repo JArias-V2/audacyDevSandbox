@@ -1,0 +1,32 @@
+<template>
+    <tr>
+        <!-- <template if:true={viapicklist}> -->
+            <td class="slds-text-align_center">
+                <input class="checkclass" onchange={toggleParticipant} type="checkbox" checked={participant.isSelected}>
+            </td>
+        <!-- </template> -->
+        <td class="slds-truncate slds-text-align_left"> 
+            <lightning-icon icon-name={participant.icon}
+            size="small" alternative-text="Result item icon" style="float:left;" ></lightning-icon>
+            <p class="slds-m-left_x-large">{participant.Name}</p>
+            <!-- <template if:true={viapicklist}>
+                {participant.Name}
+            </template>
+            <template if:false={viapicklist}>
+                <a onclick={handleParticipantNameClick}>{participant.Name}</a>
+            </template> -->
+        </td>
+        <td class="slds-truncate">
+            {participant.participantType}
+        </td>
+        <td class="slds-truncate">
+            {participant.accountName}
+        </td>
+        <td class="slds-truncate">
+            {participant.Title}
+        </td>
+        <!--<td class="slds-truncate">
+            {participant.jobFunction}
+        </td>-->
+    </tr>
+</template>

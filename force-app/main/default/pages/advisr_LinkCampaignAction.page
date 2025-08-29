@@ -1,0 +1,20 @@
+<apex:page standardController="Advisr_Campaign__c" recordSetVar="campaigns">
+  <apex:includeLightning />
+
+  <div id="lightning"></div>
+
+  <script>
+    $Lightning.use("c:advisr_LinkCampaignApp", function () {
+      $Lightning.createComponent(
+        "c:advisr_linkCampaignAction",
+        {
+          opportunityId: "{!$CurrentPage.parameters.id}"
+        },
+        "lightning",
+        function (cmp) {
+          console.log("component was created");
+        }
+      );
+    });
+  </script>
+</apex:page>

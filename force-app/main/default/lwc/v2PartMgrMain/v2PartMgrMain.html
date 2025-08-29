@@ -1,0 +1,38 @@
+<template>
+    <template if:true={modalActive}>
+        <c-v2-layover-screen viapicklist={viaPicklist} picklistvalue={picklistValue} searchterm={searchTerm} recordid={recordId} onmodalclosed={handleModalClose}
+            onselectedparticipant={handleSelectionChange} onparticipantadded={addNewParticipant} onparticipantremoved={removeParticipant}>
+        </c-v2-layover-screen>
+    </template> 
+  
+    <article style="height: 100%;" class="slds-card slds-card_boundary forceBaseCard forceCard flexipageCard main-container">
+        <div>
+            <lightning-icon style="display: inline-block; margin-right: .75rem;" icon-name="custom:custom15" size="small" alternative-text="Notes"></lightning-icon>
+            <h2 style="display: inline; font-weight: 700;" class="slds-card__header-title slds-truncate slds-m-right--xx-small"
+                title="Participant Manager">Meeting Participants<span>&nbsp;({partCounter})</span></h2>
+        </div>
+      
+        <c-v2-util-lookup selection={initialSelection}
+            onviewalloptions={handleViewAllLookup}
+            onsearch={handleSearch} onselectionchange={handleSelectionChange}
+            label="" placeholder="Search for Participants to Add...">
+        </c-v2-util-lookup>
+        <br/>
+        <div class="picklist">
+            <lightning-combobox
+            label="Show:"
+            name="partsTypesList"
+            value={picklistValue}
+            options={picklistOptions}
+            onchange={handlePicklistChange} ></lightning-combobox>
+        </div>
+        
+        <template for:each={selected} for:item="item" for:index="index">
+            <c-v2-part-mgr-tile-row key={item.id} participant={item} partindex={index} onparticipantadded={addNewParticipant} onparticipantremoved={removeParticipant}>
+            </c-v2-part-mgr-tile-row>            
+        </template>
+        <div if:true={showViewAll} style="margin-top: 10px; text-align: center;">
+            <a onclick={handleViewAllTiles}>View All</a>
+        </div>        
+    </article>
+</template>

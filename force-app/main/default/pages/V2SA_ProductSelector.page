@@ -1,0 +1,974 @@
+<apex:page standardcontroller="Opportunity" extensions="V2SA_ProductSelector" sidebar="false">
+    <apex:includescript value="{!URLFOR($Resource.jQuery2, '/js/jquery-1.7.2.min.js')}" />
+    <apex:includescript value="{!URLFOR($Resource.sfTablePaginagtion, '')}" />
+    <script src="../../soap/ajax/55.0/connection.js" type="text/javascript"></script>
+    <apex:form id="mainForm">   
+        <apex:outputpanel id="wrapper" rendered="{!displayProductFamilySelector}">
+            <style>
+                .requiredBlock {
+                    width: 2px !important;
+                }
+                .errorMsg{
+                    display: none;
+                }
+                .customPopup{
+                    background-color: white;
+                    border-width: 2px;
+                    border-style: solid;
+                    z-index: 9999;
+                    padding:10px;
+                    position: absolute;
+                    top:10%;
+                    left: 30%;
+                    width: 600px;
+                    text-align: center;
+                    color:red;
+                    font-size: large;
+                           }
+                .confirmPopupBackground{
+                    background-color:black;
+                    opacity: 0.20;
+                    position: absolute;
+                    width: 100%;
+                    height: 100%;
+                    top: 0;
+                    left: 0;
+                    z-index: 9998;
+                       }
+            </style>
+            <script>
+             $j = jQuery.noConflict();
+             var currentPageInSelected = 1;
+             var NUMBER_OF_ELEMENTS_PER_PAGE = 5;
+             var ForceShowSave = false;
+             var changedFields = [];
+
+             // method for showing confirmation message when user wants to leave page with records in edit mode
+                    window.onbeforeunload = function(e) {
+                      if($j(".changed").length > 0 || $j('[id$=SaveButton]').is(":visible")) {
+                        return 'Do you want leave page before saving changes? All changes will be lost.';
+                      }
+                    };
+
+
+            function pushEnter(ev)  {
+                if (window.event && window.event.keyCode == 13 || ev.which == 13) {
+                    findPBEByPrdNameScript();
+                    return false;
+                } else {
+                    return true;
+                }
+            }
+
+
+                    // method for hiding Save and Cancel buttons
+                    function hideButtons(){
+                        if(!ForceShowSave && $j('.errorM3').length == 0) {
+                            $j('[id$=SaveButton]').hide();
+                            $j('[id$=CancelButton]').hide();
+                        } else if($j('.errorM3').length != 0) {
+                            showButtons();
+                        }
+
+                        ForceShowSave = false;
+                    }
+
+                    // method for showing Save and Cancel buttons
+                    function showButtons(){
+                        $j('[id$=SaveButton]').show();
+                        $j('[id$=CancelButton]').show();
+                    }
+
+                    function fieldChanged(thisField){
+                        $j($j(thisField).attr('class').split(' ')).each(function() {
+                            if (this !== '' && this.indexOf('myid') >= 0) {
+                                changedFields.push(this.toString());
+                            }
+                        });
+                        $j(thisField).addClass('changed');
+                        ForceShowSave = true;
+                        showButtons();
+                    }
+            
+            		function updateRevCodes(revCodesField, productField){
+                        var revCodesSelect = document.getElementById(revCodesField);
+                        var revCodesValue = document.getElementById(revCodesField).value;
+                        var selectedPricebookEntryId = document.getElementById(productField).value;
+                        sforce.connection.sessionId='{!GETSESSIONID()}';
+                        var product_query = "SELECT Product2Id FROM PricebookEntry WHERE Id = '" + selectedPricebookEntryId + "'";
+                        var product_result = sforce.connection.query(product_query);
+                        if(product_result.size > 0) {
+                            var product_records = product_result.getArray("records");
+                        	selectedProductId = product_records[0].Product2Id;
+                        	var query = "SELECT Revenue_Code_Mapping_Name__c, Line_Item__c FROM Line_Item_Revenue_Code_Mapping__c WHERE Line_Item__c = '" + selectedProductId + "'";
+                        	var rev_code_result = sforce.connection.query(query);
+                        	if(rev_code_result.size > 0) {
+                                revCodesSelect.innerHTML = '';
+                            	var it = new sforce.QueryResultIterator(rev_code_result);
+                        		while (it.hasNext()) {
+        							var revCode = it.next();
+                            		var opt = document.createElement('option');
+                            		opt.value = revCode.Revenue_Code_Mapping_Name__c;
+    								opt.innerHTML = revCode.Revenue_Code_Mapping_Name__c;
+                            		revCodesSelect.appendChild(opt);
+                                    if (revCodesValue == revCode.Revenue_Code_Mapping_Name__c) {
+                                        revCodesSelect.value = revCodesValue;
+                                        }
+    								}
+                            	}
+                            else {
+                            	var result = sforce.connection.describeSObject("OpportunityLineItem");
+                            	for (var i=0; i<result.fields.length; i++) {
+                              		var field = result.fields[i];
+                              		if(field.name == 'Revenue_Code__c'){
+                                		revCodesSelect.innerHTML = '';
+                                        var oPicklistVals = field.picklistValues;
+                                  		for (var b=0; b<oPicklistVals.length; b++) { 
+                                            // console.log(oPicklistVals[b].value);
+                                            var opt = document.createElement('option');
+                                            opt.value = oPicklistVals[b].value;
+    										opt.innerHTML = oPicklistVals[b].value;
+                            				revCodesSelect.appendChild(opt);   
+                                   			}
+                              			}
+                            		}
+                            	}
+							}
+                    }
+    
+    				function updateNewRowRevCodes(idTable){
+                        var tableRows = $j('[id$='+idTable+']').find('tr');
+                        for(i = 0; i < tableRows.length; i++){
+                            var newLineProductID = tableRows[i+1].cells[1].firstChild.id;
+                            if(newLineProductID.endsWith('productSelectList')){
+                                var newLineRevCodeID = tableRows[i+1].cells[2].firstChild.id;
+                           		updateRevCodes(newLineRevCodeID, newLineProductID); 
+                                }
+                        }
+                    }
+
+                    function saveCurrentPageClone(idTable, currRow){
+                      currentPageInSelected = $j('[id$='+idTable+']').parent().find('#tablePagination_currPage').val();
+
+                      var currRowObj = $j(currRow).parent().parent();
+                      var currrowIndex = currRowObj.index();
+                      if ((currrowIndex + 1) % NUMBER_OF_ELEMENTS_PER_PAGE == 0) {
+                        currentPageInSelected = parseInt(currentPageInSelected, 10) + 1;
+                      }
+                    }
+
+                    function saveCurrentPage(idTable){
+                      currentPageInSelected = $j('[id$='+idTable+']').parent().find('#tablePagination_currPage').val();
+                    }
+
+                    function checkError(idTable){
+                        if($j('.errorM3').length != 0) {
+                            //var rowIndex = $j('[id$='+idTable+']').find('.errorMsg').closest('.dataRow').index();
+                            var rowsWithError = $j('[id$='+idTable+']').find('.error');
+                            var rowIndex = $j(rowsWithError[0]).closest('.dataRow').index();
+                            var page = Math.floor(rowIndex/NUMBER_OF_ELEMENTS_PER_PAGE) + 1;
+                            if(page == 'NaN') {
+                                page = 1;
+                            }
+
+                            $j('[id$='+idTable+']').parent().find('#tablePagination_currPage').val(page);
+                            $j('[id$='+idTable+']').parent().find('#tablePagination_currPage').change();
+                        }
+                    }
+
+                    function scrollToNewItem(idTable){
+                        var tableRows = $j('[id$='+idTable+']').find('tr');
+                        var page = 0;
+                        var rowIndex = 0;
+                        var maxIndexOfNewRow = 0;
+                        for(i = 0; i < tableRows.length; i++){
+                            var newItemIndex = parseInt($j(tableRows[i]).find('.newItemIndex').val());
+                            if(maxIndexOfNewRow < newItemIndex){
+                                maxIndexOfNewRow = newItemIndex;
+                                rowIndex = i;
+                            }
+                        }
+                        // console.log(rowIndex);
+                        var page = Math.ceil(rowIndex/NUMBER_OF_ELEMENTS_PER_PAGE);
+                        $j('[id$='+idTable+']').parent().find('#tablePagination_currPage').val(page);
+                        $j('[id$='+idTable+']').parent().find('#tablePagination_currPage').change();
+                    }
+
+                    function markChangedFields() {
+                        setTimeout(function(){
+                            for(var i=0; i < changedFields.length; i++) {
+                                $j('.'+changedFields[i]).addClass('changed');
+                            }
+                            if(changedFields.length != 0) {
+                                ForceShowSave = true;
+                                showButtons();
+                            }
+                        }, 100);
+                    }
+
+                    // scroll to saved number of page
+                    function setSavedPage(idTable) {
+                      var maxPage = $j('[id$='+idTable+']').parent().find('#tablePagination_totalPages').html();
+
+                      if(currentPageInSelected == 'all' || currentPageInSelected > maxPage) { // || currentPageInSelected == 0
+                        currentPageInSelected = maxPage;
+                      }
+                      $j('[id$='+idTable+']').parent().find('#tablePagination_currPage').val(currentPageInSelected);
+                      $j('[id$='+idTable+']').parent().find('#tablePagination_currPage').change();
+                      currentPageInSelected = 1;
+                    }
+
+                function setFocus() {
+                    var el2 = document.getElementById('{!$Component.mainForm}');
+                    el2.focus();
+                }
+                
+                function replaceErrorMessage(){
+                    //one error message is appeared
+                    if($j('[id$=messages]').find('.messageText').length > 0){
+                        var textErrorMessage = $j('[id$=messages]').find('.messageText').text();
+                        textErrorMessage = textErrorMessage.replace('Total Budget: Invalid currency', 'Please enter a valid number in the Total Budget field.');
+                        textErrorMessage = textErrorMessage.replace('Flight End Date: Invalid Date', 'Please enter a valid date in the Flight End Date field.');
+                        textErrorMessage = textErrorMessage.replace('Flight Start Date: Invalid Date', 'Please enter a valid date in the Flight Start Date field.');
+                        textErrorMessage = textErrorMessage.replace('Error:Total Budget:','');
+                        textErrorMessage = textErrorMessage.replace('Flight End Date: ','');
+                        textErrorMessage = textErrorMessage.replace('Flight Start Date: ','');
+                            textErrorMessage = textErrorMessage.replace('Total Budget: ', '');
+                        textErrorMessage = textErrorMessage.replace('Error: ','');
+                        textErrorMessage = textErrorMessage.replace('Error:','');
+                        
+                        $j('[id$=messages]').find('.messageText').text(textErrorMessage);
+                        
+                    }
+                    
+                    //more than one error is displayed in error block
+                    if($j('[id$=messages]').find('.messageTable').length > 0){
+                        var tableRows = $j('[id$=messages]').find('.messageTable').find('li');
+                        for(var i=0; i<tableRows.length; i++){
+                            var textErrorMessage = $j(tableRows[i]).text();
+                            textErrorMessage = textErrorMessage.replace('Total Budget: Invalid currency', 'Please enter a valid number in the Total Budget field.');
+                            textErrorMessage = textErrorMessage.replace('Flight End Date: Invalid Date', 'Please enter a valid date in the Flight End Date field.');
+                            textErrorMessage = textErrorMessage.replace('Flight Start Date: Invalid Date', 'Please enter a valid date in the Flight Start Date field.');
+                            textErrorMessage = textErrorMessage.replace('Total Budget: ', '');
+                            textErrorMessage = textErrorMessage.replace('Flight End Date: ','');
+                            textErrorMessage = textErrorMessage.replace('Flight Start Date: ','');
+                            $j(tableRows[i]).text(textErrorMessage);
+                        }
+                    }
+                    
+                }
+                
+                function setErrorClass(stringFailedIndexRows){
+                    var j = 0;
+                    var table = $j('[id$=SearchedOLIsPanel]');
+                    var tableRows = $j('[id$=SearchedOLIsPanel]').find('tr');
+                    var errorMessage = '';
+                    var errorMessageTotalBudget = '';
+                    var errorMessageStartDate = '';
+                    var errorMessageEndDate = '';
+                    var stringFailedIndexRowsTotalBudget = '';
+                    var stringFailedIndexRowsStartDate = '';
+                    var stringFailedIndexRowsEndDate = '';
+                    var origError = $j('[id$=messages]').find('.messageText').text();
+                    if(stringFailedIndexRows.length == 0){
+                        //console.log('test');
+                        stringFailedIndexRows = '';
+                        for(var i= 0; i < tableRows.length; i++){
+                            var alreadyAddedIndex = false;
+                            var startDate;
+                            if($j(tableRows[i]).find('[id$=startDate]').length > 0){
+                                startDate = Date.parse($j(tableRows[i]).find('[id$=startDate]').val());
+                            }
+                            var endDate;
+                            if($j(tableRows[i]).find('[id$=endDate]').length > 0){
+                                endDate = Date.parse($j(tableRows[i]).find('[id$=endDate]').val());
+                            }
+                            var startDateTemp;
+                            if($j(tableRows[i]).find('[id$=startDate]').length > 0){
+                                startDateTemp = $j(tableRows[i]).find('[id$=startDate]').val();
+                            }
+                            var newStartDate = new Date(startDateTemp);
+                            
+                            var endDateTemp;
+                            if($j(tableRows[i]).find('[id$=endDate]').length > 0){
+                                endDateTemp = $j(tableRows[i]).find('[id$=endDate]').val();
+                            }
+                            var newEndDate = new Date(endDateTemp);
+                            
+                            var validDates = startDateTemp != null && endDateTemp != null 
+                                            && startDateTemp.length >= 8 && startDateTemp.length <=10 && newStartDate != 'Invalid Date'
+                                            && endDateTemp.length >= 8 && endDateTemp.length <=10 && newEndDate != 'Invalid Date';
+                            if(validDates && startDate != null && endDate != null && startDate > endDate){
+                                if(!alreadyAddedIndex){
+                                    stringFailedIndexRows = stringFailedIndexRows + $j(tableRows[i]).find('.itemIndex').val()+',';
+                                    alreadyAddedIndex = true;
+                                }
+                                errorMessage = 'Flight End Date cannot be earlier than Flight Start Date. Please adjust the dates highlighted below.';
+                            }
+                            var totalBudget = $j(tableRows[i]).find('[id$=totalBudget]').val();
+                            if(typeof totalBudget === 'string' || totalBudget instanceof String){
+                                if(totalBudget.length == 0){
+                                    errorMessageTotalBudget = 'Please enter a Total Budget for each Opportunity Line Item.';
+                                    stringFailedIndexRowsTotalBudget = stringFailedIndexRowsTotalBudget + $j(tableRows[i]).find('.itemIndex').val()+',';
+                                }
+                            }
+                            
+                            
+                            if(startDateTemp != null && (typeof startDateTemp === 'string' || startDateTemp instanceof String)){
+                                if(startDateTemp.length < 8 || newStartDate == 'Invalid Date'){
+                                    if(origError.indexOf('Flight Start Date field') < 0){
+                                        errorMessageStartDate = 'Please enter a valid date in the Flight Start Date field.';
+                                    }
+                                    stringFailedIndexRowsStartDate = stringFailedIndexRowsStartDate + $j(tableRows[i]).find('.itemIndex').val()+',';
+                                }
+                            }
+                            
+                            if(endDateTemp != null && (typeof endDateTemp === 'string' || endDateTemp instanceof String)){
+                                if(endDateTemp.length < 8 || newEndDate == 'Invalid Date'){
+                                    if(origError.indexOf('Flight End Date field') < 0){
+                                        errorMessageEndDate = 'Please enter a valid date in the Flight End Date field.';
+                                    }
+                                    stringFailedIndexRowsEndDate = stringFailedIndexRowsEndDate + $j(tableRows[i]).find('.itemIndex').val()+',';
+                                }
+                            }
+                            
+                        }
+                        if(errorMessage.length > 0 || errorMessageTotalBudget.length > 0 || errorMessageStartDate.length > 0 || errorMessageEndDate.length > 0){
+
+                            var origError = $j('[id$=messages]').find('.messageText').text();
+                            if($j('[id$=messages]').find('.messageTable').find('ul').length == 0){
+                                /*console.log(origError);
+                                console.log(errorMessageTotalBudget);
+                                console.log(errorMessageEndDate);
+                                console.log(errorMessageStartDate);
+                                console.log(errorMessage);*/
+                                
+                                if(!(errorMessageTotalBudget.length > 0 
+                                    && errorMessageEndDate.length == 0 
+                                    && errorMessageStartDate.length == 0
+                                    && errorMessage.length == 0
+                                    && origError.indexOf('Please enter a Total Budget for each Opportunity Line Item') >= 0)){
+                                    
+                                    $j('[id$=messages]').find('.messageText').text('Errors');
+                                    var rowsTableErrors = $j('[id$=messages]').find('.messageTable').find('tr');
+                                    var details = $j(rowsTableErrors[$j('[id$=messages]').find('.messageTable').find('tr').length - 1]).find('td');
+                                    
+                                    $j(details[1]).append('<span><ul style="padding-left:10px;padding-top:0px;margin:0px"><li style="padding-top:5px">'+origError+'</li style="padding-top:5px"></ul></span>');
+                                    
+                                    var LiRows = $j('[id$=messages]').find('.messageTable').find('li');
+                                    var LiLastIndex = $j('[id$=messages]').find('.messageTable').find('li').length - 1;
+                                    
+                                    if(errorMessage.length > 0 ){
+                                        $j(LiRows[LiLastIndex]).after('<li style="padding-top:5px">'+errorMessage+'</li>');
+                                    }
+                                    if(origError.indexOf('Please enter a Total Budget for each Opportunity Line Item') < 0 && errorMessageTotalBudget.length > 0 ){
+                                        $j(LiRows[LiLastIndex]).after('<li style="padding-top:5px">'+errorMessageTotalBudget+'</li>');
+                                    }
+                                    if(origError.indexOf('Flight Start Date field') < 0 && errorMessageStartDate.length > 0 ){
+                                        $j(LiRows[LiLastIndex]).after('<li style="padding-top:5px">'+errorMessageStartDate+'</li>');
+                                    }
+                                    if(origError.indexOf('Flight End Date field') < 0 && errorMessageEndDate.length > 0 ){
+                                        $j(LiRows[LiLastIndex]).after('<li style="padding-top:5px">'+errorMessageEndDate+'</li>');
+                                    }
+                                }
+                            }else {
+                                /*console.log(origError);
+                                console.log(errorMessageTotalBudget);
+                                console.log(errorMessageEndDate);
+                                console.log(errorMessageStartDate);
+                                console.log(errorMessage);*/
+                                
+                                var rowsErrorMessages = $j('[id$=messages]').find('.messageTable').find('li');
+                                var alreadyExistsTotalBudgetError = false;
+                                var alreadyExistsStartDateError = false;
+                                var alreadyExistsEndDateError = false;
+                                var alreadyExistsDateRangeError = false;
+                                
+                                for(var i=0; i < rowsErrorMessages.length; i++){
+                                    var textErrorMessage = $j(rowsErrorMessages[i]).text();
+                                    if(textErrorMessage.indexOf('Please enter a Total Budget for each Opportunity Line Item.') >= 0){
+                                        alreadyExistsTotalBudgetError = true;
+                                    }
+                                    if(textErrorMessage.indexOf('Flight Start Date field') > 0){
+                                        alreadyExistsStartDateError = true;
+                                    }
+                                    if(textErrorMessage.indexOf('Flight End Date field') > 0){
+                                        alreadyExistsEndDateError = true;
+                                    }
+                                    if(textErrorMessage.indexOf('Flight End Date cannot be earlier than Flight Start Date') > 0){
+                                        alreadyExistsDateRangeError = true;
+                                    }
+                                }
+                                
+                                if(!alreadyExistsTotalBudgetError && errorMessageTotalBudget.length > 0){
+                                    $j(rowsErrorMessages[rowsErrorMessages.length - 1]).after('<li style="padding-top:5px">'+errorMessageTotalBudget+'</li>');
+                                }
+                                if(!alreadyExistsStartDateError && errorMessageStartDate.length > 0){
+                                    $j(rowsErrorMessages[rowsErrorMessages.length - 1]).after('<li style="padding-top:5px">'+errorMessageStartDate+'</li>');
+                                }
+                                if(!alreadyExistsEndDateError && errorMessageEndDate.length > 0){
+                                    $j(rowsErrorMessages[rowsErrorMessages.length - 1]).after('<li style="padding-top:5px">'+errorMessageEndDate+'</li>');
+                                }
+                                if(!alreadyExistsDateRangeError && errorMessage.length > 0){
+                                    $j(rowsErrorMessages[rowsErrorMessages.length - 1]).after('<li style="padding-top:5px">'+errorMessage+'</li>');
+                                }
+                            }
+                        }
+                    }
+                    while(stringFailedIndexRowsStartDate.indexOf(',') > 0){
+                        var index = parseInt(stringFailedIndexRowsStartDate);
+                        stringFailedIndexRowsStartDate = stringFailedIndexRowsStartDate.substring(stringFailedIndexRowsStartDate.indexOf(',')+1);
+                        
+                        for(var i= 0; i < tableRows.length; i++){
+                            if($j(tableRows[i]).find('.itemIndex').length > 0 
+                                && parseInt($j(tableRows[i]).find('.itemIndex').val()) == index ) {
+                                $j(tableRows[i]).find('[id$=startDate]').addClass('error');
+                                break;
+                            }
+                        }
+                        j = i + 1;
+                    }
+                    while(stringFailedIndexRowsEndDate.indexOf(',') > 0){
+                        var index = parseInt(stringFailedIndexRowsEndDate);
+                        stringFailedIndexRowsEndDate = stringFailedIndexRowsEndDate.substring(stringFailedIndexRowsEndDate.indexOf(',')+1);
+                        
+                        for(var i= 0; i < tableRows.length; i++){
+                            if($j(tableRows[i]).find('.itemIndex').length > 0 
+                                && parseInt($j(tableRows[i]).find('.itemIndex').val()) == index ) {
+                                $j(tableRows[i]).find('[id$=endDate]').addClass('error');
+                                break;
+                            }
+                        }
+                        j = i + 1;
+                    }
+                    while(stringFailedIndexRows.indexOf(',') > 0){
+                        var index = parseInt(stringFailedIndexRows);
+                        stringFailedIndexRows = stringFailedIndexRows.substring(stringFailedIndexRows.indexOf(',')+1);
+                        
+                        for(var i= 0; i < tableRows.length; i++){
+                            if($j(tableRows[i]).find('.itemIndex').length > 0 
+                                && parseInt($j(tableRows[i]).find('.itemIndex').val()) == index ) {
+                                $j(tableRows[i]).find('[id$=startDate]').addClass('error');
+                                $j(tableRows[i]).find('[id$=endDate]').addClass('error');
+                                break;
+                            }
+                        }
+                        j = i + 1;
+                    }
+                    while(stringFailedIndexRowsTotalBudget.indexOf(',') > 0){
+                        var index = parseInt(stringFailedIndexRowsTotalBudget);
+                        stringFailedIndexRowsTotalBudget = stringFailedIndexRowsTotalBudget.substring(stringFailedIndexRowsTotalBudget.indexOf(',')+1);
+                        
+                        for(var i= 0; i < tableRows.length; i++){
+                            if($j(tableRows[i]).find('.itemIndex').length > 0 
+                                && parseInt($j(tableRows[i]).find('.itemIndex').val()) == index ) {
+                                $j(tableRows[i]).find('[id$=totalBudget]').addClass('error');
+                                break;
+                            }
+                        }
+                        j = i + 1;
+                    }
+                    resetStringFailedIndexRows('');
+                    checkError('SearchedOLIs');
+                }
+                
+                //checking inactivity
+                var idleTime = 0;
+                $j(document).ready(function () {
+                    //Increment the idle time counter every minute.
+                    var idleInterval = setInterval(timerIncrement, 60000); // 1 minute
+                
+                    //Zero the idle timer on mouse movement.
+                    $j(this).mousemove(function (e) {
+                        idleTime = 0;
+                    });
+                    //Zero the idle timer on key pressing.
+                    $j(this).keypress(function (e) {
+                        idleTime = 0;
+                    });
+                });
+                
+                function timerIncrement() {
+                
+                    idleTime = idleTime + 1;
+                    //console.log(idleTime);
+                    if (idleTime > 59) { // 60 minutes
+                        $j('[id$=refresh]').show();
+                    }
+                }
+                var errorMessageIsAppeared = false;
+            </script>
+            
+            <apex:outputPanel id="refresh" style="text-align: center; display: none">
+                <apex:outputPanel styleClass="confirmPopupBackground" layout="block" />
+                <apex:outputPanel styleClass="customPopup" layout="block" >
+                    Please refresh your browser to use the Opportunity Line Item Selector.<br />
+                </apex:outputPanel>
+            </apex:outputPanel>
+            
+            <apex:actionstatus id="processing">
+                <apex:facet name="start">
+                    <div class="waitingSearchDiv" id="el_loading" style="background-color: #fbfbfb; height: 100%; opacity: 0.65; width: 100%;">
+                        <div class="waitingHolder" style="top: 20px; width: 91px;">
+                            <img class="waitingImage" src="/img/loading.gif" title="Please Wait..." /> <span class="waitingDescription">Processing...</span>
+                        </div>
+                    </div>
+                </apex:facet>
+                <apex:facet name="stop"></apex:facet>
+            </apex:actionstatus>
+            <apex:actionstatus id="saving">
+                <apex:facet name="start">
+                    <div class="waitingSearchDiv" id="el_loading" style="background-color: #fbfbfb; height: 100%; opacity: 0.65; width: 100%;">
+                        <div class="waitingHolder" style="top: 20px; width: 91px;">
+                            <img class="waitingImage" src="/img/loading.gif" title="Please Wait..." /> <span class="waitingDescription">Saving...</span>
+                        </div>
+                    </div>
+                </apex:facet>
+                <apex:facet name="stop"></apex:facet>
+            </apex:actionstatus>
+            <div id="nothing" >
+            </div>
+            <apex:pageblock id="filterBlock">
+                <apex:actionfunction name="findPBEByPrdNameScript" action="{!findPBEByPrdName}" status="processing" rerender="SearchedPBEsPanel, messages" oncomplete="ForceShowSave = false; changedFields = []; hideButtons();" />
+                <apex:actionfunction name="resetStringFailedIndexRows" action="{!resetStringFailedIndexRows}" rerender="nothing">
+                    <apex:param name="stringFailedIndexRows" assignTo="{!stringFailedIndexRows}" value="" />
+                </apex:actionfunction>
+                <apex:outputpanel styleclass="top-field">
+                    <apex:outputlabel styleclass="label" value="Market:" />
+                    <apex:selectlist value="{!selectedMarket}" size="1" id="market">
+                        <apex:selectoptions value="{!listMarketSO}" />
+                        <apex:actionsupport event="onchange" action="{!selectStationsListAndPBE}" rerender="stationSelectList,SearchedPBEsPanel,messages" status="processing" />
+                    </apex:selectlist>
+                </apex:outputpanel>
+                <apex:outputpanel styleclass="top-field">
+                    <apex:outputlabel styleclass="label" value="Station Call Letters:" />
+                    <apex:selectlist value="{!selectedStation}" size="1" id="stationSelectList">
+                        <apex:selectoptions value="{!listStationSO}" />
+                        <apex:actionsupport event="onchange" action="{!selectPBEToDisplay}" rerender="SearchedPBEsPanel,messages" status="processing" />
+                    </apex:selectlist>
+                </apex:outputpanel>
+                <apex:outputpanel styleclass="top-field">
+                    <apex:outputlabel styleclass="label" value="Line Item Type:" />
+                    <apex:selectlist value="{!selectedProductFamily}" size="1">
+                        <apex:selectoptions value="{!listProductFamilySO}" />
+                        <apex:actionsupport event="onchange" action="{!selectPBEToDisplay}" rerender="SearchedPBEsPanel,messages" status="processing" />
+                    </apex:selectlist>
+                </apex:outputpanel>
+                <apex:outputpanel styleclass="middle-field">
+                    <apex:outputlabel styleclass="label" value="Search Line Items:" />
+                    <apex:inputtext value="{!searchPrd}" onkeypress="return pushEnter(event);" />
+                </apex:outputpanel>
+                <apex:outputpanel id="SearchedPBEsPanel">
+                    <apex:variable var="rowNumber" value="{!0}" />
+                    <apex:pageblocktable value="{!listPBEToDisplay}" var="pbe" id="SearchedPBEs" rendered="{!listPBEToDisplay.size != 0}" style="width:100%;">
+                        <apex:column style="width:30px;">
+                            <apex:commandbutton value="Select" action="{!addtoOLIList}" rerender="SearchedOLIsPanel" status="processing"
+                                                oncomplete="ForceShowSave = true; showButtons(); currentPageInSelected = 0;setSavedPage('SearchedOLIs');  scrollToNewItem('SearchedOLIs');  updateNewRowRevCodes('SearchedOLIs');">
+                                <apex:param value="{!rowNumber}" assignto="{!selectedRowNumber}" name="selectedRow" />
+                            </apex:commandbutton>
+                        </apex:column>
+                        <apex:column headervalue="Line Item" value="{!pbe.Product2.Name}" />
+                        <apex:column headervalue="{!$ObjectType.Product2.Fields.Market__c.Label}" value="{!pbe.Product2.Market__r.Name}">
+                        </apex:column>
+                        <apex:column headervalue="Station Name" value="{!pbe.Product2.Station__r.Name}">
+                        </apex:column>
+
+                        <apex:column headervalue="Line Item Type">
+                            <span>
+                                <apex:outputtext value="{!pbe.Product2.Family}" />
+                            </span>
+                            <apex:variable var="rowNumber" value="{!rowNumber + 1}" />
+                        </apex:column>
+                    </apex:pageblocktable>
+                    <apex:outputpanel id="noRowsPBE" rendered="{!listPBEToDisplay.size == 0}">
+                        <table class="list" border="0" cellspacing="0" cellpading="0">
+                            <tbody>
+                                <tr>
+                                    <th scope="col" class="noRowsHeader">
+                                        No records to display.
+                                    </th>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </apex:outputpanel>
+                    <apex:outputpanel id="writePBETable">
+                        <script type="text/javascript">
+
+                                $j(document).ready(function() {
+                                    $j('[id$=SearchedPBEs]').SFtablePagination({sorting: true,
+                                                                                initialSortColumn: 1,
+                                                                                rowsPerPage: NUMBER_OF_ELEMENTS_PER_PAGE,
+                                                                                sortColumns:[1,2,3,4]
+                                    });
+                                    $j('[id$=SearchedPBEs]').show();
+                                    setFocus();
+                                } );
+
+                                function refreshParent() {
+                                    window.top.location='/{!theOpp.id}';
+                                }
+
+                        </script>
+                    </apex:outputpanel>
+                </apex:outputpanel>
+            </apex:pageblock>
+            <apex:pageblock >
+                <apex:pageblockbuttons location="bottom">
+                    <apex:commandbutton value="Save" id="SaveButton" action="{!saveOLIs}" rerender="mainForm" status="saving" style="display:none" oncomplete="replaceErrorMessage(); setErrorClass('{!stringFailedIndexRows}');"/>
+                    <apex:commandbutton value="Cancel" id="CancelButton" action="{!cancel}" style="display:none" rerender="mainForm" status="processing"
+                                        oncomplete="$j('[id$=market]').val(''); ForceShowSave = false; changedFields = []; hideButtons();" />
+                </apex:pageblockbuttons>
+                
+                <div style="padding-bottom: 10px;">
+                    <h1>Opportunity Line Items</h1>
+                </div>
+                <apex:pagemessages id="messages" escape="false" />
+                    
+                <apex:outputpanel id="SearchedOLIsPanel">
+                    <apex:variable var="rowNumber" value="{!0}" />
+                    <apex:pageblocktable value="{!listOLIRowsToDisplay}" var="OLIRow" id="SearchedOLIs" rendered="{!listOLIRowsToDisplay.size != 0}" style="width:100%;">
+                        <apex:column headervalue="Actions" style="width: 90px; white-space:nowrap;">
+                            <apex:commandlink value="Clone" action="{!cloneOLI}" rerender="SearchedOLIsPanel, messages" status="processing" onclick=" ForceShowSave = true; saveCurrentPageClone('SearchedOLIs', this); showButtons();"
+                                              oncomplete="scrollToNewItem('SearchedOLIs'); updateNewRowRevCodes('SearchedOLIs');" id="cloneButton" styleclass="linkClass">
+                                <apex:param value="{!rowNumber}" assignto="{!selectedRowNumber}" name="selectedRowClone" />
+                            </apex:commandlink>
+                            <!-- &nbsp;-->
+                            <apex:outputtext value=" | " />
+                            <apex:commandlink value="Rmv" action="{!removeOLIFromList}" rerender="messages, SearchedOLIsPanel" status="processing" onclick="if(!ForceShowSave && $j('.errorM3').length != 0){errorMessageIsAppeared = true;}ForceShowSave = true; saveCurrentPage('SearchedOLIs'); showButtons();" id="removeButton" styleclass="linkClass"
+                                immediate="true" oncomplete="updateNewRowRevCodes('SearchedOLIs');">
+<!--                                oncomplete="if(errorMessageIsAppeared){replaceErrorMessage(); setErrorClass('{!stringFailedIndexRows}');}" immediate="true"> -->
+                                <apex:param value="{!rowNumber}" assignto="{!selectedRowNumber}" name="selectedRowRemove" />
+                            </apex:commandlink>
+                            <apex:outputpanel rendered="{!OLIRow.OLI.Id == null}">
+                                <span class="newItem"><span class="newFlag">New!</span></span>
+                                <input value="{!rowNumber}" name="newItemIndex" class="newItemIndex" type="hidden"/>
+                            </apex:outputpanel>
+                             <input value="{!rowNumber}" name="itemIndex" class="itemIndex" type="hidden" />
+                        </apex:column>
+                        <apex:column headervalue="Line Item" style="width:350px">
+                            <apex:outputtext value="{!OLIRow.OLI.PriceBookEntry.Product2.Name}" id="name" rendered="{!OLIRow.OLI.Id != null}"/>
+                            <apex:selectlist value="{!OLIRow.selectedProduct}" size="1" id="productSelectList" onchange="fieldChanged(this); updateRevCodes('{!$Component.SearchedOLIs.revenueCode}', '{!$Component.SearchedOLIs.productSelectList}');" styleclass="myid{!OLIRow.customId}" html-data-id="myid{!OLIRow.customId}" 
+                                             rendered="{!OLIRow.OLI.Id == null}">
+                                <apex:selectoptions value="{!OLIRow.listProducts}" />
+                            </apex:selectlist>
+                        </apex:column>
+                        <apex:column headervalue="{!$ObjectType.OpportunityLineItem.Fields.Revenue_Code__c.Label}" style="width:120px">
+                            <apex:selectlist value="{!OLIRow.OLI.Revenue_Code__c}" size="1" id="revenueCode" onchange="fieldChanged(this);" styleclass="myid{!OLIRow.customId}" html-data-id="myid{!OLIRow.customId}">
+                        		<apex:selectoptions value="{!OLIRow.listRevCodes}" />
+                    		</apex:selectlist>
+                        </apex:column>
+                        <apex:column headervalue="{!$ObjectType.OpportunityLineItem.Fields.Flight_Start_Date__c.Label}" style="width:85px" >
+                            <apex:outputpanel styleclass="requiredInput">
+                                <div class="requiredBlock"></div>
+                                <apex:inputfield value="{!OLIRow.OLI.Flight_Start_Date__c}" id="startDate" onchange="fieldChanged(this);" styleclass="myid{!OLIRow.customId}" html-data-id="myid{!OLIRow.customId}" />
+                            </apex:outputpanel>
+                        </apex:column>
+<!--                         <apex:column headervalue="{!$ObjectType.OpportunityLineItem.Fields.Flight_End_Date__c.Label}" style="width:85px" > -->
+                        <apex:column style="width:85px" >
+                            <apex:facet name="header" >Flight End Date</apex:facet>
+                            <apex:outputpanel styleclass="requiredInput">
+                                <div class="requiredBlock"></div>
+                                <apex:inputfield value="{!OLIRow.OLI.Flight_End_Date__c}" id="endDate" onchange="fieldChanged(this);" styleclass="myid{!OLIRow.customId}" html-data-id="myid{!OLIRow.customId}" />
+                            </apex:outputpanel>
+                        </apex:column>
+                        <apex:column style="width:60px" >
+                            <apex:facet name="header" >Total Budget</apex:facet>
+                            <apex:outputpanel styleclass="requiredInput">
+                                <div class="requiredBlock"></div>
+<!--                                 <apex:inputField value="{!OLIRow.OLI.TotalPrice}" id="totalBudget" onchange="fieldChanged(this);" onkeypress="fieldChanged(this);" styleclass="myid{!OLIRow.customId}" html-data-id="myid{!OLIRow.customId}" style="width:60px;"/> -->
+                                <apex:inputField value="{!OLIRow.OLI.Total_Budget__c}" id="totalBudget" onchange="fieldChanged(this);" onkeypress="fieldChanged(this);" styleclass="myid{!OLIRow.customId}" html-data-id="myid{!OLIRow.customId}" style="width:60px;"/>
+                            </apex:outputpanel>
+                        </apex:column>
+                        <apex:column headervalue="Description"> 
+                            <apex:inputField value="{!OLIRow.OLI.Description}" id="description" onchange="fieldChanged(this);" onkeypress="fieldChanged(this);" styleclass="myid{!OLIRow.customId}" html-data-id="myid{!OLIRow.customId}" style="width:97%;" />
+                            <apex:variable var="rowNumber" value="{!rowNumber + 1}" />
+                        </apex:column>
+                    </apex:pageblocktable>
+                    <apex:outputpanel id="noRowsOLI" rendered="{!listOLIRowsToDisplay.size == 0}">
+                        <table class="list" border="0" cellspacing="0" cellpading="0">
+                            <tbody>
+                                <tr>
+                                    <th scope="col" class="noRowsHeader">
+                                        No records to display.
+                                    </th>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </apex:outputpanel>
+                    <apex:outputpanel id="writeOLITable">
+                        <script type="text/javascript">
+
+
+                                $j(document).ready(function() {
+                                    hideButtons();
+                                    markChangedFields();
+                                    $j('[id$=SearchedOLIs]').SFtablePagination({sorting: true,
+                                                                                initialSortColumn: 3,
+                                                                                initialSortDirection : 'ASC',
+                                                                                rowsPerPage: NUMBER_OF_ELEMENTS_PER_PAGE,
+                                                                                sortColumns:[1,2,3,4,5,6],
+                                                                                inputColumns:[3,4,5,6],
+                                                                                inputPicklistColumns:[2,3]
+                                    });
+                                    $j('[id$=SearchedOLIs]').show();
+                                    if(currentPageInSelected != 1) {
+                                      setSavedPage('SearchedOLIs');
+                                    }
+                                    checkError('SearchedOLIs');
+
+                                    function setFocusOnLoad() {}
+
+                                } );
+
+                        </script>
+                    </apex:outputpanel>
+                </apex:outputpanel>
+            </apex:pageblock>
+            <apex:outputpanel rendered="{!refreshPage}">
+                <script>
+                refreshParent();
+                </script>
+            </apex:outputpanel>
+            <apex:outputpanel rendered="{!listActivePBs != null && listActivePBs.size >=2}">
+                <script>
+             //  window.top.location='/oppitm/choosepricebook.jsp?id={!theOpp.Id}&retURL=/apex/V2SA_ProductSelector?id={!theOpp.Id}'; not extension
+                 window.top.location='/oppitm/choosepricebook.jsp?id={!theOpp.Id}&retURL={!theOpp.Id}';
+                </script>
+            </apex:outputpanel>
+        </apex:outputpanel>
+    </apex:form>
+    <style>
+        .search {
+            font-size: 14pt;
+            margin-right: 20px;
+        }
+
+        .fyi {
+            color: red;
+            font-style: italic;
+        }
+
+        .label {
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        .headerClass {
+            text-align: Left;
+        }
+
+        .top-field {
+            padding-right: 10px;
+            margin-top: 5px;
+            display: inline;
+        }
+        .middle-field {
+            padding-right: 10px;
+            margin-top: 10px;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .search {
+            display: inline-block;
+        }
+
+        .searchPicklist {
+            margin-right: 12px;
+        }
+
+        .fyi { /*color:red; */
+            font-style: italic;
+        }
+
+        .label {
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        .headerClass {
+            text-align: Left;
+        }
+        /* states and images */
+        .ui-icon {
+            width: 16px;
+            display: inline-block;
+            height: 16px;
+            background-image: url({!URLFOR($Resource.jQuery2, '/css/custom-theme/images/ui-icons_2e83ff_256x240.png')});
+        }
+
+        .ui-icon-triangle-1-n {
+            background-position: 0 -16px;
+        }
+
+        .ui-icon-triangle-1-s {
+            background-position: -64px -16px;
+        }
+
+        .ui-icon-triangle-2-n-s {
+            background-position: -128px -16px;
+        }
+
+        .ui-icon-carat-2-n-s {
+            background-position: -128px 0;
+        }
+
+        .DataTables_sort_wrapper div {
+            float: left;
+        }
+
+        .dataTables_scrollHeadInner {
+            width: 100% !important;
+        }
+
+        .dataTable {
+            width: 100% !important;
+        }
+
+        .dataTables_filter {
+            padding-bottom: 7px;
+        }
+
+        .dataTables_length {
+            float: right;
+            padding-bottom: 7px;
+            display: none;
+        }
+
+        .dataTables_info {
+            float: right;
+            padding-top: 7px;
+            width: 200px;
+        }
+
+        .dataTables_scrollBody {
+            border: 1px #C9D1D4 solid;
+            border-style: none none solid none;
+        }
+
+        .ui-button {
+            -moz-border-bottom-colors: none;
+            -moz-border-image: none;
+            -moz-border-left-colors: none;
+            -moz-border-right-colors: none;
+            -moz-border-top-colors: none;
+            background: url("/img/alohaSkin/btn_sprite.png") repeat-x scroll right top #E8E8E9;
+            border-color: #B5B5B5 #B5B5B5 #7F7F7F;
+            border-radius: 3px 3px 3px 3px;
+            border-style: solid;
+            border-width: 1px;
+            color: #333333;
+            font-size: 0.9em;
+            font-weight: bold;
+            margin: 1px;
+            padding: 3px 5px;
+        }
+
+        .ui-state-disabled {
+            background-position: right -60px;
+            border-color: #585858 #585858 #939393;
+        }
+
+        a.ui-button:hover {
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .dataTables_paginate {
+            padding-top: 7px;
+        }
+
+        .clearfix:after {
+            content: ".";
+            display: block;
+            clear: both;
+            visibility: hidden;
+            line-height: 0;
+            height: 0;
+        }
+
+        .buttonLink {
+            text-decoration: none !important;
+            color: #333 !important;
+        }
+
+        .readOnly {
+        }
+
+        .hideIt {
+            display: none !important;
+        }
+
+        .blueColor {
+            color: #0000FF;
+        }
+
+        input.changed {
+            color: #FF8000;
+            font-weight: bold;
+        }
+
+        select.changed {
+            background: #FF8000;
+        }
+
+        .myClass {
+            text-decoration: none;
+            color: #015ba7 !important;
+        }
+
+        .noRowsHeader {
+            border: 0;
+            background-image: none;
+            font-size: 1em;
+            font-weight: normal;
+        }
+
+        span.dateInput span.dateFormat {
+            display: none;
+        }
+
+        .list {
+            width: 100%;
+        }
+
+        .custPopup {
+            background-color: white;
+            border-width: 2px;
+            border-style: solid;
+            z-index: 9999;
+            left: 50%;
+            padding: 10px;
+            position: absolute;
+            width: 300px;
+            margin-left: -250px;
+            top: 100px;
+        }
+
+        .popupBackground {
+            background-color: black;
+            opacity: 0.20;
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 9998;
+        }
+
+        body .pbBody table.list tr td {
+            background: white;
+        }
+
+        .linkClass {
+            text-decoration: none;
+            color: #015ba7 !important;
+        }
+
+        .actionColumn {
+            color: #999;
+            padding: 5px 5px 2px;
+        }
+    </style>
+
+</apex:page>

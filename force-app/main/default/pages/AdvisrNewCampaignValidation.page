@@ -1,0 +1,13 @@
+<apex:page controller="V2SA_AdvisrNewCampaignValidation" action="{!doValidation}" lightningStylesheets="true">
+    <apex:pageMessages />
+    <apex:form >
+        <apex:pageBlock title="Validation Failed">
+            <apex:pageBlockSection >
+                <apex:outputText value="{!validationMessage}" />
+            </apex:pageBlockSection>
+            <apex:pageBlockSection >
+                <apex:commandButton value="Back to the Opportunity" action="/{!$CurrentPage.parameters.recordId}" />
+            </apex:pageBlockSection>
+        </apex:pageBlock>
+    </apex:form>
+</apex:page>

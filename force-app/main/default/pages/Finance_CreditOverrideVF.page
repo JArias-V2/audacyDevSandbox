@@ -1,0 +1,5 @@
+<apex:page standardController="Case">
+    <apex:repeat value="{!$ObjectType.Case.FieldSets.Finance_CreditOverride}" var="f"> 
+        <apex:outputText value="{!Case[f]}" /><br/>
+    </apex:repeat>
+</apex:page>

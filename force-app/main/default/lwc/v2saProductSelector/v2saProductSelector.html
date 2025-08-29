@@ -1,0 +1,9 @@
+<template>
+    <c-v2-s-a-product-catalog
+        opp-id={recordId}
+        onsendrecordtoadd={handleNewLineItem}></c-v2-s-a-product-catalog>
+    <c-v2sa-line-items
+        opp-id={recordId}
+        object-api-name={objectApiName}
+        available-actions={availableActions}></c-v2sa-line-items>
+</template>

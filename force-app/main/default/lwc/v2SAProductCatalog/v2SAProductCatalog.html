@@ -1,0 +1,57 @@
+<template>
+        <div>
+            <h3 class="slds-section__title slds-theme_shade title-container">
+                <span class="slds-truncate slds-p-horizontal_small">Line Item Catalog</span>
+                <lightning-helptext content="Use the filters below to find Line Items to add to the Opportunity. Click the gray plus icon to add a Line Item."></lightning-helptext>
+            </h3>
+            <div class="filter-container slds-theme_shade">
+                <lightning-combobox
+                    name="market"
+                    value={market}
+                    placeholder="Market"
+                    options={marketPickListValues}
+                    onchange={handleChange}
+                    class="filter-combobox">
+                </lightning-combobox>
+                <lightning-combobox
+                    name="family"
+                    value={family}
+                    placeholder="Line Item Type"
+                    options={familyPickListValues}
+                    onchange={handleChange}
+                    class="filter-combobox">
+                </lightning-combobox>
+                <lightning-combobox
+                    name="station"
+                    value={station}
+                    placeholder="Station"
+                    options={stationPickListValues}
+                    onchange={handleChange}
+                    class="filter-combobox">
+                </lightning-combobox>
+                <lightning-input
+                    type="search"
+                    variant="standard"
+                    name="allfieldSearch"
+                    value={searchAllValue}
+                    onchange={handleSearchAll}
+                    class="filter-search">
+                </lightning-input>
+            </div>
+            <div style={datatableHeight} class="cmp-dataTable">
+                <lightning-datatable
+                key-field="id"
+                columns={columns}
+                data={data}
+                hide-checkbox-column
+                sorted-by={sortBy}
+                sorted-direction={sortDirection}
+                onsort={doSort}
+                onrowaction={callRowAction}
+                enable-infinite-loading
+                load-more-offset="20"
+                onloadmore={loadMoreData}>
+                </lightning-datatable>
+            </div>
+        </div>
+</template>

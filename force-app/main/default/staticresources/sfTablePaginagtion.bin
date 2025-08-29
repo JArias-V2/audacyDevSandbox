@@ -1,0 +1,629 @@
+/**
+ * SFtablePagination - A table plugin for jQuery that creates pagination elements for Salesforce dataTable and pageblockTable
+ * functions:
+ * 	- Pagination of table
+ *  - Define row per page
+ *  - Define initial Page 
+ *  - Row are only hidden, so If table is form, and user change something on first and seconds page, all changes are submitted
+ *  - Through the pages user can go by write page number (press enter or move out form input - onchange event), or by arrow Up and Down, Left and Right, or can write 'all' for list all rows 
+ *  - Sorting table
+ *  - Sorting columns with text, outputfield, inputfield, picklist, numbers, currencies, percentage numbers (number with %), dates, commandlink (if it is span / outputpanel), checkboxes
+ *  - works with more tables on one page
+ *	- works with apex:dataTable, apex:pageBlockTable and HTML table
+ * 
+ * Copyright (c) 2012 CassaCloud s.r.o. (cassacloud.com)
+ * licensed under the MIT licenses:
+ * http://www.opensource.org/licenses/mit-license.php
+ * 
+ * Based on
+ * http://neoalchemy.org/tablePagination.html
+ *
+ * Copyright (c) 2009 Ryan Zielke (neoalchemy.com)
+ * licensed under the MIT licenses:
+ * http://www.opensource.org/licenses/mit-license.php
+ *
+ * @name SFtablePagination
+ * @type jQuery
+ * @param Object settings;
+ *      rowsPerPage - Number - used to determine the starting rows per page. Default: 10
+ *      currPage - Number - This is to determine what the starting current page is. Default: 1
+ *      ignoreRows - Array - This is to specify which rows at initial indexes will be ignored. Default: []
+ *		sorting - Boolean - This allow or disallow sorting in table. Default: false
+ *		initialSortColumn - Integer - Column for initial sort after table is loaded. Default: null
+ *		initialSortDirection - String - Column for initial sort after table is loaded. Default: ASC
+ *		sortColumns - Array - Array of columns which should be sortable. Default: [], so all are sortable
+ *		inputColumns - Array - Array of columns for sorting, which are inputfields. Default: [], so in sort columns are no inputfields
+ *		inputTextAreaColumns - Array - Array of columns for sorting, which are inputTextarea. Default: [], so in sort columns are no inputTextarea
+ *		inputPicklistColumns - Array - Array of columns for sorting, which have picklists. Default: [], so in sort columns are no picklist fields
+ *      inputCheckboxColumns - Array - Array of columns for sorting, which have checkboxes. Default: [], so in sort columns are no checkbox fields
+ *      currencies - Array - Array of signs of currencies, which are used in your org. This signs will be removed . Default: ['$', '€'] - dolar and euro
+ *      checkboxColumns - Array - Array of columns for sorting, which have checkboxes. Default: [], so in sort columns are no checkbox ouput fields
+ *      searchColumns - Array - Columns for search. Default: [], so no search is active
+ *      searchLabel - String - Text for search input. Default: 'Search'
+ *
+ * @author CassaCloud s.r.o. (cassacloud.com)
+ * @version 1.5
+ * @requires jQuery v1.2.3 or above
+ */
+
+ (function($){
+
+	$.fn.SFtablePagination = function(settings) {
+		var defaults = {  
+			rowsPerPage : 10,
+			currPage : 1,
+			ignoreRows : [],
+			sorting : false,
+			sortColumns : [],
+			initialSortColumn : null,
+			initialSortDirection : 'ASC',
+			inputColumns : [],
+			inputTextAreaColumns : [],
+			inputPicklistColumns : [],
+			inputCheckboxColumns : [],
+			currencies: ['$', '€'],
+			checkboxColumns : [],
+			searchColumns : [],
+			searchLabel : 'Search'
+		};  
+		settings = $.extend(defaults, settings);
+		
+		return this.each(function() {
+				
+      var table = $(this)[0];
+      var totalPagesId, currPageId, rowsPerPageId, firstPageId, prevPageId, nextPageId, lastPageId;
+      totalPagesId = '#tablePagination_totalPages';
+      currPageId = '#tablePagination_currPage';
+      rowsPerPageId = '#tablePagination_rowsPerPage';
+      firstPageId = '#tablePagination_firstPage';
+      prevPageId = '#tablePagination_prevPage';
+      nextPageId = '#tablePagination_nextPage';
+      lastPageId = '#tablePagination_lastPage';
+      counterPageId = '#tablePagination_counterPage';
+      //var tblLocation = (defaults.topNav) ? "prev" : "next";
+      var tblLocation = "next";
+      var columns;
+      var desc;
+      var oldIndex; 
+      if(defaults.initialSortDirection == 'ASC') {
+      	desc = -1; // initial order of sort (a-z), if you want (z-a) set to 1
+      	oldIndex = -1;
+      } else {
+    	desc = 1;  
+    	oldIndex = defaults.initialSortColumn;
+      }
+      
+      var possibleTableRows = $.makeArray($('tbody tr', table));
+      var tableRows = $.grep(possibleTableRows, function(value, index) {
+        return ($.inArray(index, defaults.ignoreRows) == -1);
+      }, false);
+      
+      //var numRows = tableRows.length;
+      var totalPages = resetTotalPages();
+      var currPageNumber = (defaults.currPage > totalPages) ? 1 : defaults.currPage;
+//      if ($.inArray(defaults.rowsPerPage, defaults.optionsForRows) == -1) {
+//        defaults.optionsForRows.push(defaults.rowsPerPage);
+//      }
+      
+      
+      
+      function sortByColumn(index, headerElement){
+    	  $(table)[tblLocation]().find('.sortingText').show();
+    	  if(oldIndex == index) {
+    	  	desc = desc * -1; // change direction
+      	  } else {
+      		oldIndex = index;  
+      		desc = 1;  
+      	  }
+    	  resetSortIcons(); // reset icons
+    	  changeSortIcon(headerElement, desc); // change icon to right type
+    	  
+    	  tableRows.sort(function(a,b){ // jQuery functiion for sorting, we need implement it
+    		    var colA = $j(a).children().get(index);
+    		    var colB = $j(b).children().get(index);
+    		    var compA;
+    		    var compB;
+    		    if(defaults.inputColumns.indexOf(index) != -1) { // input fields
+    		    	compA = $(colA).find('input[type=text]').val(); 
+        	        compB = $(colB).find('input[type=text]').val(); 
+    		    } else if( defaults.inputTextAreaColumns.indexOf(index) != -1) { // inputTextArea fields
+    		    	compA = $(colA).find('textarea').val(); 
+            	    compB = $(colB).find('textarea').val();
+    		    } else if(defaults.inputPicklistColumns.indexOf(index) != -1) { // picklist fields
+        		    compA = $(colA).find('select').val(); 
+            	    compB = $(colB).find('select').val();
+    		    } else if(defaults.inputCheckboxColumns.indexOf(index) != -1) { // chechbox fields
+    		    	compA = ($(colA).find('input[type=checkbox]').attr('checked') == 'checked')?'1':'0' ; 
+        	        compB = ($(colB).find('input[type=checkbox]').attr('checked') == 'checked')?'1':'0' ;
+    		    } else if(defaults.checkboxColumns.indexOf(index) != -1) { // chechbox fields
+    		    	compA = ($(colA).find('img').attr('alt') == 'Checked')?'1':'0' ; 
+        	        compB = ($(colB).find('img').attr('alt') == 'Checked')?'1':'0' ;
+    		    } else {
+    		    	compA = $(colA).find('span:first').text();
+    		    	compB = $(colB).find('span:first').text();
+    		    }
+    		    
+    		    // remove ',' from formating numbers eg.:1,234.40	
+    	        compA = compA.replace(new RegExp(',', 'g'),'');
+    	        compB = compB.replace(new RegExp(',', 'g'),'');
+    	        
+    	        // remove $ from currency
+    	        for(var i=0; i< defaults.currencies.length; i++) {
+    	        	compA = compA.replace(defaults.currencies[i],'');
+    	        	compB = compB.replace(defaults.currencies[i],'');
+    	        }
+    	        
+    	        // remove percent char form percentage
+    	        compA = compA.replace('%','');
+    	        compB = compB.replace('%','');
+    	        
+    	        if($.isNumeric(compA) && $.isNumeric(compB)){
+    	        	compA = parseFloat(compA);
+    	        	compB = parseFloat(compB);
+    	        } else if(changeToDate(compA) != null || changeToDate(compB) != null){
+    	        	compA = changeToDate(compA);
+    	        	compB = changeToDate(compB);
+    	        }
+    	        var result = 0;
+    	        if($.type(compA) === 'string' && $.type(compB) === 'string'){
+    	        	result = compA.localeCompare(compB);
+    	        }else{
+    	        	result = ((compA < compB && compA != null) || compB == null) ? -1 : ((compA > compB && compB != null) || compA == null) ? 1 : 0; // compare logic
+    	        	//result = (compA < compB) ? -1 : (compA > compB) ? 1 : 0; // compare logic
+    	        }
+    	        //var result = (compA < compB) ? -1 : (compA > compB) ? 1 : 0; // compare logic
+    	        return desc*result; // apply direction
+    	    });
+    	  
+    	    $(table).append(tableRows); // append whole list to table
+    	    resetCurrentPage(parseInt(currPageNumber));
+    	    setTimeout(function(){$(table)[tblLocation]().find('.sortingText').hide();},500);
+    	    return false;           
+      }
+      
+      // function for get value in date object
+      function changeToDate(string){
+         var d1 = Date.parse(string); // parse string to better format
+         var date = new Date(d1); // create date object
+         if(date == 'Invalid Date' || date == 'NaN'){ 	 	
+        	date = null; 	 	
+         }
+         return date;
+      }
+      
+      function changeSortIcon(headerElement, desc){
+    	  $(headerElement).parent().css('background-color', '#e0e3e6');
+    	  if(desc < 0){
+    		  //$(headerElement).find('.sortup').hide(); 
+    		  //$(headerElement).find('.sortdown').show();
+    		  $(headerElement).find('.sortArrow').html('<span class="listViewport"><span class="DESC"><img src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-grid3-sort-icon" id="ext-gen21" /></span></span>');
+    	  } else {
+    		  //$(headerElement).find('.sortdown').hide();
+    		  //$(headerElement).find('.sortup').show(); 
+    		  $(headerElement).find('.sortArrow').html('<span class="listViewport"><span class="ASC"><img src="data:image/gif;base64,R0lGODlhAQABAID/AMDAwAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" class="x-grid3-sort-icon" id="ext-gen21" /></span></span>');
+    	  }
+      }
+      
+      function resetSortIcons(){
+    	  //$(table).find('.sortup').show();
+    	  //$(table).find('.sortdown').show();
+    	  $(table).find('.sortArrow').html('');
+    	  $(table).find('th').css('background-color', '#f2f3f3');
+      }
+      
+      function showPages(pageNum) {
+    	var startIndex;
+    	var endIndex;
+    	if (pageNum==0 || pageNum > totalPages) {
+        	startIndex = 0;
+        	endIndex = defaults.rowsPerPage;
+        } else {
+        	startIndex = (pageNum - 1) * defaults.rowsPerPage;
+        	endIndex = (startIndex + defaults.rowsPerPage - 1);
+        }
+        //var endIndex = (startIndex + defaults.rowsPerPage);
+        /*$(tableRows).show();
+        for (var i=0;i<tableRows.length;i++) {
+          if (i < startIndex || i > endIndex) {
+            $(tableRows[i]).hide()
+          }
+        }*/
+    	
+        //$(tableRows).hide();
+    	/*$(tableRows).addClass('rowHidden');
+        var showTableRows = $(table).find('tbody tr:not(.notinfilter)');
+        for (var i=startIndex;i<=endIndex;i++) {
+              //$(showTableRows[i]).show();
+        	$(showTableRows[i]).removeClass('rowHidden');
+        }*/
+    	var rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+    	var i = rows.length;
+    	while(i--){
+    		$(rows[i]).addClass('rowHidden');
+    	}
+    	var showTableRows = $(table).find('tbody tr:not(.notinfilter)');
+    	var rowCount = showTableRows.length;
+        for (var i=startIndex;i<=endIndex;i++) {
+        	if(i < rowCount) {
+        		$(showTableRows[i]).removeClass('rowHidden');
+        	}
+        }
+    	/*for (var j=startIndex;j<=endIndex;j++) {
+    		if(j < rowCount) {
+    			rows[j].removeClass('rowHidden');
+    		}
+	      }*/
+      }
+      
+      function resetTotalPages() {
+    	/*var allRows = $(table).find('tr').length;
+    	var notinfilteredRows = $(table).find('tr.notinfilter').length;
+    	var numRows = allRows - notinfilteredRows;*/
+    	var numRows = $(table).find('tbody tr:not(.notinfilter)').length; 
+        var preTotalPages = Math.round(numRows / defaults.rowsPerPage);
+        var totalPages = (preTotalPages * defaults.rowsPerPage < numRows) ? preTotalPages + 1 : preTotalPages;
+        if ($(table)[tblLocation]().find(totalPagesId).length > 0)
+          $(table)[tblLocation]().find(totalPagesId).html(totalPages);
+        return totalPages;
+      }
+      
+      function resetCurrentPage(currPageNum) {
+        /*if (currPageNum < 1 || currPageNum > totalPages)
+          return;*/
+        currPageNumber = currPageNum;
+        showPages(currPageNumber);
+        $(table)[tblLocation]().find(currPageId).val(currPageNumber);
+        updateButtons(currPageNum);
+        var totalRows = $(table).find('tbody tr:not(.notinfilter)').length;
+        var pageCounter = ((currPageNumber - 1) * defaults.rowsPerPage + 1) + ' - ' + (totalRows < (currPageNumber * defaults.rowsPerPage) ? totalRows : currPageNumber * defaults.rowsPerPage);
+        $(table)[tblLocation]().find(counterPageId).html(pageCounter);
+      }
+      
+      function doSearch(search){
+    	  search = search.toLowerCase();
+    	  var elem = '';
+    	  var value = '';
+    	  var infilter = false;
+    	  var myindex;
+    	  for (var i=0;i<tableRows.length;i++) {
+    		  infilter = false;
+    		  if(search != ''){
+	    		  for(var j=0;j<defaults.searchColumns.length;j++){
+	    			  elem = $(tableRows[i]).children().get(defaults.searchColumns[j]);
+	    			  myindex = defaults.searchColumns[j];
+	    			  if(defaults.inputColumns.indexOf(myindex) != -1) { // input fields
+	    				  value = $(elem).find('input[type=text]').val(); 
+	      		      } else if(defaults.inputTextAreaColumns.indexOf(myindex) != -1) { // inputTextArea fields
+	      		    	 value = $(elem).find('textarea').val(); 
+	      		      } else if(defaults.inputPicklistColumns.indexOf(myindex) != -1) { // picklist fields
+	      		    	 value = $(elem).find('select').val(); 
+	      		      } else if(defaults.inputCheckboxColumns.indexOf(myindex) != -1) { // chechbox fields
+	      		    	 value = ($(elem).attr('checked') == 'checked')?'1':'0' ; 
+	      		      } else if(defaults.checkboxColumns.indexOf(myindex) != -1) { // chechbox fields
+	      		    	value = ($(elem).attr('alt') == 'Checked')?'1':'0' ; 
+	      		      } else {
+	      		    	value = $(elem).text();
+	      		      }
+	    			  value = value.toLowerCase();
+	    			  if(value.length != 0 && value.indexOf(search) >= 0) {
+	    				  infilter = true;
+	    				  break;
+	    			  }
+	    		  }
+    		  }	  
+    		  if(infilter || search == '') {
+				  $(tableRows[i]).removeClass('notinfilter');
+			  } else {
+				  $(tableRows[i]).addClass('notinfilter');
+			  }
+    	  }
+    	  totalPages = resetTotalPages();
+    	  if(totalPages == 0) {
+    		  resetCurrentPage(0);
+    	  } else {
+    		  resetCurrentPage(1);
+    	  }
+    	  
+      }
+      
+      function updateButtons(currPageNum){
+     	 if(currPageNum == 0){
+       		$(table)[tblLocation]().find('#tablePagination_firstPage').addClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_prevPage').addClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_nextPage').addClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_lastPage').addClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_firstPage').attr('disabled', 'disabled');
+       		$(table)[tblLocation]().find('#tablePagination_prevPage').attr('disabled', 'disabled');
+       		$(table)[tblLocation]().find('#tablePagination_nextPage').attr('disabled', 'disabled');
+       		$(table)[tblLocation]().find('#tablePagination_lastPage').attr('disabled', 'disabled');
+       	} else if(currPageNum == 1) {
+       		$(table)[tblLocation]().find('#tablePagination_firstPage').addClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_prevPage').addClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_firstPage').attr('disabled', 'disabled');
+       		$(table)[tblLocation]().find('#tablePagination_prevPage').attr('disabled', 'disabled');
+       		if(totalPages == 1){
+       			$(table)[tblLocation]().find('#tablePagination_nextPage').addClass('btnDisabled');
+           		$(table)[tblLocation]().find('#tablePagination_lastPage').addClass('btnDisabled');
+           		$(table)[tblLocation]().find('#tablePagination_nextPage').attr('disabled', 'disabled');
+           		$(table)[tblLocation]().find('#tablePagination_lastPage').attr('disabled', 'disabled');
+       		} else {
+       			$(table)[tblLocation]().find('#tablePagination_nextPage').removeClass('btnDisabled');
+           		$(table)[tblLocation]().find('#tablePagination_lastPage').removeClass('btnDisabled');
+           		$(table)[tblLocation]().find('#tablePagination_nextPage').removeAttr('disabled');
+           		$(table)[tblLocation]().find('#tablePagination_lastPage').removeAttr('disabled');
+       		}
+       	} else if(currPageNum >= totalPages) {
+       		$(table)[tblLocation]().find('#tablePagination_firstPage').removeClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_prevPage').removeClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_nextPage').addClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_lastPage').addClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_firstPage').removeAttr('disabled');
+       		$(table)[tblLocation]().find('#tablePagination_prevPage').removeAttr('disabled');
+       		$(table)[tblLocation]().find('#tablePagination_nextPage').attr('disabled', 'disabled');
+       		$(table)[tblLocation]().find('#tablePagination_lastPage').attr('disabled', 'disabled');
+       	} else {
+       		$(table)[tblLocation]().find('#tablePagination_firstPage').removeClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_prevPage').removeClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_nextPage').removeClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_lastPage').removeClass('btnDisabled');
+       		$(table)[tblLocation]().find('#tablePagination_firstPage').removeAttr('disabled');
+       		$(table)[tblLocation]().find('#tablePagination_prevPage').removeAttr('disabled');
+       		$(table)[tblLocation]().find('#tablePagination_nextPage').removeAttr('disabled');
+       		$(table)[tblLocation]().find('#tablePagination_lastPage').removeAttr('disabled');
+       	}
+     	 
+     	 if( totalPages == 0 ) {
+     		$(table)[tblLocation]().find('#tablePagination_firstPage').closest('#tablePagination').hide();  
+     	 } else { 
+     		$(table)[tblLocation]().find('#tablePagination_firstPage').closest('#tablePagination').show();
+     	 } 
+       }
+      
+      /*
+		 * function resetPerPageValues() { var isRowsPerPageMatched = false; var
+		 * optsPerPage = defaults.optionsForRows; optsPerPage.sort(function
+		 * (a,b){return a - b;}); var perPageDropdown =
+		 * $(table)[tblLocation]().find(rowsPerPageId)[0];
+		 * perPageDropdown.length = 10; for (var i=0;i<optsPerPage.length;i++) {
+		 * if (optsPerPage[i] == defaults.rowsPerPage) {
+		 * perPageDropdown.options[i] = new Option(optsPerPage[i],
+		 * optsPerPage[i], true, true); isRowsPerPageMatched = true; } else {
+		 * perPageDropdown.options[i] = new Option(optsPerPage[i],
+		 * optsPerPage[i]); } } if (!isRowsPerPageMatched) {
+		 * defaults.optionsForRows == optsPerPage[0]; } }
+		 */
+      
+      function createPaginationElements() {
+        var htmlBuffer = "";
+        htmlBuffer += "<div id='tablePagination' style='padding-top:7px;'>";
+/*
+ * htmlBuffer.push("<span id='tablePagination_perPage'>"); htmlBuffer.push("<select
+ * id='tablePagination_rowsPerPage'><option value='5'>5</option></select>");
+ * htmlBuffer.push("per page"); htmlBuffer.push("</span>");
+ */
+        htmlBuffer += "<span id='tablePagination_paginater'>";
+        htmlBuffer += "<button class='' id='tablePagination_firstPage'>First</button>";
+        htmlBuffer += "<button class='' id='tablePagination_prevPage'>Previous</button>";
+        htmlBuffer += "&nbsp;Page&nbsp;";
+        htmlBuffer += "<input id='tablePagination_currPage' type='text' value='"+currPageNumber+"' size='1' autocomplete='off' />";
+        htmlBuffer += "&nbsp;of <span id='tablePagination_totalPages'>"+totalPages+"</span>&nbsp;";
+        htmlBuffer += "<button class='' id='tablePagination_nextPage' >Next</button>";
+        htmlBuffer += "<button class='' id='tablePagination_lastPage' >Last</button>";
+        
+        var totalRows = $(table).find('tbody tr:not(.notinfilter)').length;
+        var pageCounter = ((currPageNumber - 1) * defaults.rowsPerPage + 1) + ' - ' + (totalRows < (currPageNumber * defaults.rowsPerPage) ? totalRows : currPageNumber * defaults.rowsPerPage);
+        htmlBuffer += "&nbsp;Rows <span id='tablePagination_counterPage'>"+pageCounter+"</span> of <span id='tablePagination_totalRows'>"+totalRows+"</span>&nbsp; ";
+        
+        htmlBuffer += "</span>";
+        //htmlBuffer += "&nbsp;&nbsp;<span class='sortingText' style='display:none;'>Sorting ...</span>";
+        htmlBuffer += "</div><style type=\"text/css\">.rowHidden {display:none;} .myhover {background: none repeat scroll 0 0 #e6eaea !important; color: #015ba7 !important; cursor: pointer;} </style><br />";
+        return htmlBuffer;
+      }
+      
+      function createSearchElement(){
+    	  var htmlBuffer = "";
+          htmlBuffer += "<div id='tableSearch' style='padding-bottom: 7px; '>";
+          htmlBuffer += "<b>" + defaults.searchLabel + "</b>: <input id='tablePagination_search' type='text' />";
+          htmlBuffer += "</div>";
+          return htmlBuffer;
+      }
+      
+      if ($(table)[tblLocation]().find(totalPagesId).length == 0) {
+		if (defaults.topNav) {
+			$(this).before(createPaginationElements());
+		} else {
+			$(this).after(createPaginationElements());
+		}
+		if(defaults.searchColumns.length != 0) {
+			$(this).before(createSearchElement());
+		}
+		
+		updateButtons(currPageNumber);
+      }
+      else {
+        $(table)[tblLocation]().find(currPageId).val(currPageNumber);
+      }
+      // resetPerPageValues();
+      showPages(currPageNumber);
+      if (defaults.sorting) {
+    	  columns = $.makeArray($('thead th', table));
+    	  $.each(columns, function(index, value) {
+    		  if(defaults.sortColumns.length == 0 || $.inArray(index, defaults.sortColumns) != -1){
+    			  $(this).children().css('cursor', 'pointer');
+	    		  //$(this).children().append(' <span class=\'sortup\'>&#9650;</span><span class=\'sortdown\'>&#9660;</span>') // ▲▼
+    			  $(this).children().append(' <span class="sortArrow"></span>');
+	    		  $(this).children().click(function() {
+	    			  sortByColumn(index, this);
+	    			  $(this).parent().addClass('myhover');
+					  $(this).find('.listViewport').children().addClass('over');
+					  $(this).find('.listViewport').children().css('background-color', '#e6eaea');
+	    		  });
+
+	    		  $(this).mouseover(function() {
+	    			  $(this).addClass('myhover');
+					  $(this).find('.listViewport').children().addClass('over');
+					  $(this).find('.listViewport').children().css('background-color', '#e6eaea');
+	    		  });
+	    		  $(this).mouseout(function() {
+	    			  $(this).removeClass('myhover');
+					  $(this).find('.listViewport').children().removeClass('over');
+					  $(this).find('.listViewport').children().css('background-color', '#e0e3e6');
+				  });
+    		  }
+    	  });
+    	  if(defaults.initialSortColumn != null) {
+    		  var columnHeader = $(table).find('th').get(defaults.initialSortColumn);
+    		  sortByColumn(defaults.initialSortColumn, $(columnHeader).children());
+    	  }
+    	  $(table).find('.last').removeClass('last');
+      }
+      $(table).show();
+      
+      $(table)[tblLocation]().find(firstPageId).click(function () {
+        resetCurrentPage(1);
+        return false;
+      });
+      
+      $(table)[tblLocation]().find(prevPageId).click(function () {
+        resetCurrentPage(currPageNumber - 1);
+        return false;
+      });
+      
+      $(table)[tblLocation]().find(nextPageId).click(function () {
+        resetCurrentPage(parseInt(currPageNumber) + 1);
+        return false;
+      });
+      
+      $(table)[tblLocation]().find(lastPageId).click(function () {
+        resetCurrentPage(totalPages);
+        return false;
+      });
+      
+      $(table)[tblLocation]().find(currPageId).change(function () {
+    	if($.isNumeric(this.value) && this.value >= 1 && this.value <= totalPages) {  
+    		resetCurrentPage(this.value)
+    	} else if(this.value == 'all'){
+  			//resetCurrentPage(this.value);
+    		var rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+        	var i = rows.length;
+        	while(i--){
+        		$(rows[i]).removeClass('rowHidden');
+        	}
+    	} else {
+    		return false;
+    	}
+      });
+      
+      $(table)[tblLocation]().find(currPageId).keydown(function (e) {
+      	key = e.which;
+      	if(key == 13) {
+      		if($.isNumeric(this.value) && this.value >= 1 && this.value <= totalPages) {  
+      			resetCurrentPage(this.value);
+      		} else if(this.value == 'all'){
+      			//resetCurrentPage(this.value);
+      			var rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+            	var i = rows.length;
+            	while(i--){
+            		$(rows[i]).removeClass('rowHidden');
+            	}
+      		}
+           	return false;
+        } else if(key == 38 || key == 39) {
+        	if(this.value == totalPages) {
+        		$(this).val(totalPages);
+        	} else {
+        		resetCurrentPage(parseInt(this.value) + 1);
+        	}
+           	return false;
+        } else if(key == 40 || key == 37) {
+        	if(this.value == 1) {
+        		$(this).val(1);
+        	} else {
+        		resetCurrentPage(parseInt(this.value) - 1);
+        	}
+           	return false;
+        } else { 
+            return true;
+        }
+	  });
+      
+      $(table)[tblLocation]().find(rowsPerPageId).change(function () {
+        defaults.rowsPerPage = parseInt(this.value, 10);
+        totalPages = resetTotalPages();
+        resetCurrentPage(1)
+      });
+      
+      $(table).prev().find('#tablePagination_search').keyup(function () {
+    	  doSearch($(this).val());
+      });
+      
+		}) // end return
+	};		// end function
+})(jQuery);
+
+// Production steps of ECMA-262, Edition 5, 15.4.4.14
+// Reference: http://es5.github.io/#x15.4.4.14
+if (!Array.prototype.indexOf) {
+  Array.prototype.indexOf = function(searchElement, fromIndex) {
+
+    var k;
+
+    // 1. Let O be the result of calling ToObject passing
+    //    the this value as the argument.
+    if (this == null) {
+      throw new TypeError('"this" is null or not defined');
+    }
+
+    var O = Object(this);
+
+    // 2. Let lenValue be the result of calling the Get
+    //    internal method of O with the argument "length".
+    // 3. Let len be ToUint32(lenValue).
+    var len = O.length >>> 0;
+
+    // 4. If len is 0, return -1.
+    if (len === 0) {
+      return -1;
+    }
+
+    // 5. If argument fromIndex was passed let n be
+    //    ToInteger(fromIndex); else let n be 0.
+    var n = +fromIndex || 0;
+
+    if (Math.abs(n) === Infinity) {
+      n = 0;
+    }
+
+    // 6. If n >= len, return -1.
+    if (n >= len) {
+      return -1;
+    }
+
+    // 7. If n >= 0, then Let k be n.
+    // 8. Else, n<0, Let k be len - abs(n).
+    //    If k is less than 0, then let k be 0.
+    k = Math.max(n >= 0 ? n : len - Math.abs(n), 0);
+
+    // 9. Repeat, while k < len
+    while (k < len) {
+      var kValue;
+      // a. Let Pk be ToString(k).
+      //   This is implicit for LHS operands of the in operator
+      // b. Let kPresent be the result of calling the
+      //    HasProperty internal method of O with argument Pk.
+      //   This step can be combined with c
+      // c. If kPresent is true, then
+      //    i.  Let elementK be the result of calling the Get
+      //        internal method of O with the argument ToString(k).
+      //   ii.  Let same be the result of applying the
+      //        Strict Equality Comparison Algorithm to
+      //        searchElement and elementK.
+      //  iii.  If same is true, return k.
+      if (k in O && O[k] === searchElement) {
+        return k;
+      }
+      k++;
+    }
+    return -1;
+  };
+}

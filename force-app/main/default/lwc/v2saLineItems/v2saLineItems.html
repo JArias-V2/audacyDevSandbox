@@ -1,0 +1,379 @@
+<template>
+    <template if:true={showErrorsPopover}>
+        <div class="backdrop" onclick={closePopover}></div>
+    </template>
+    <template if:true={isLoading}>
+        <lightning-spinner alternative-text="Loading"></lightning-spinner>
+    </template>
+    <div class="slds-table_edit_container slds-is-relative cmp-container">
+        <!--         <lightning-record-edit-form object-api-name={qliObjectApi}> -->
+        <h3 class="slds-section__title slds-theme_shade">
+            <span class="slds-truncate slds-p-horizontal_small">Opportunity Line Items</span>
+            <div style="position: relative">
+                <a href="#" aria-describedby="help" class="c-helpIcon">
+                    <span class="slds-icon_container slds-icon-utility-info">
+                        <svg
+                            class="slds-icon slds-icon slds-icon_xx-small slds-icon-text-default"
+                            aria-hidden="true">
+                            <use
+                                xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#info"></use>
+                        </svg>
+                        <span class="slds-assistive-text">Click here to learn more</span>
+                    </span>
+                </a>
+                <div
+                    class="slds-popover slds-popover_tooltip slds-nubbin_bottom-left c-helpText"
+                    role="tooltip">
+                    <div class="slds-popover__body">
+                        After adding Line Items to the Opportunity, enter the Revenue Code, Start
+                        Date, End Date and Budget. Click the blue Clone button to duplicate a Line
+                        Item and the red Delete button to remove a Line Item.
+                    </div>
+                </div>
+            </div>
+        </h3>
+        <table
+            aria-multiselectable="true"
+            class="slds-table slds-table_bordered slds-table_fixed-layout slds-table_resizable-cols ops-grid slds-no-row-hover"
+            role="grid">
+            <thead class="">
+                <tr class="slds-line-height_reset">
+                    <th class="cmp-action-column" scope="col">
+                        <div class="slds-truncate" title=""></div>
+                    </th>
+                    <th
+                        class="slds-is-sortable slds-cell_action-mode w-20"
+                        scope="col"
+                        onclick={handleSort}
+                        data-key="ProductLabel">
+                        <a class="slds-th__action slds-text-link_reset" role="button" tabindex="0">
+                            <div
+                                class="slds-grid slds-grid_vertical-align-center slds-has-flexi-truncate">
+                                <span class="slds-truncate" title="Line Item">Line Item</span>
+                                <span class="slds-icon_container slds-icon-utility-arrowup">
+                                    <svg
+                                        class="slds-icon slds-icon-text-default slds-is-sortable__icon">
+                                        <use
+                                            xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#arrowup"></use>
+                                    </svg>
+                                </span>
+                            </div>
+                        </a>
+                    </th>
+                    <th
+                        class="slds-is-sortable slds-cell_action-mode w-12"
+                        scope="col"
+                        onclick={handleSort}
+                        data-key="RevenueCode">
+                        <a class="slds-th__action slds-text-link_reset" role="button" tabindex="0">
+                            <div
+                                class="slds-grid slds-grid_vertical-align-center slds-has-flexi-truncate">
+                                <span class="slds-truncate" title="Revenue Code">Revenue Code</span>
+                                <span class="slds-icon_container slds-icon-utility-arrowup">
+                                    <svg
+                                        class="slds-icon slds-icon-text-default slds-is-sortable__icon">
+                                        <use
+                                            xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#arrowup"></use>
+                                    </svg>
+                                </span>
+                            </div>
+                        </a>
+                    </th>
+                    <th
+                        class="slds-is-sortable slds-cell_action-mode w-11"
+                        scope="col"
+                        onclick={handleSort}
+                        data-key="StartDate">
+                        <a class="slds-th__action slds-text-link_reset" role="button" tabindex="0">
+                            <div
+                                class="slds-grid slds-grid_vertical-align-center slds-has-flexi-truncate">
+                                <span class="slds-truncate" title="Start Date">Start Date</span>
+                                <span class="slds-icon_container slds-icon-utility-arrowup">
+                                    <svg
+                                        class="slds-icon slds-icon-text-default slds-is-sortable__icon">
+                                        <use
+                                            xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#arrowup"></use>
+                                    </svg>
+                                </span>
+                            </div>
+                        </a>
+                    </th>
+
+                    <th
+                        class="slds-is-sortable slds-cell_action-mode w-11"
+                        scope="col"
+                        onclick={handleSort}
+                        data-key="EndDate">
+                        <a class="slds-th__action slds-text-link_reset" role="button" tabindex="0">
+                            <div
+                                class="slds-grid slds-grid_vertical-align-center slds-has-flexi-truncate">
+                                <span class="slds-truncate" title="End Date">End Date</span>
+                                <span class="slds-icon_container slds-icon-utility-arrowup">
+                                    <svg
+                                        class="slds-icon slds-icon-text-default slds-is-sortable__icon">
+                                        <use
+                                            xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#arrowup"></use>
+                                    </svg>
+                                </span>
+                            </div>
+                        </a>
+                    </th>
+                    <th
+                        class="slds-is-sortable slds-cell_action-mode w-9"
+                        scope="col"
+                        onclick={handleSort}
+                        data-key="Budget">
+                        <a class="slds-th__action slds-text-link_reset" role="button" tabindex="0">
+                            <div
+                                class="slds-grid slds-grid_vertical-align-center slds-has-flexi-truncate">
+                                <span class="slds-truncate" title="Budget">Budget</span>
+                                <span class="slds-icon_container slds-icon-utility-arrowup">
+                                    <svg
+                                        class="slds-icon slds-icon-text-default slds-is-sortable__icon">
+                                        <use
+                                            xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#arrowup"></use>
+                                    </svg>
+                                </span>
+                            </div>
+                        </a>
+                    </th>
+                    <th
+                        class="slds-is-sortable slds-cell_action-mode w-25"
+                        scope="col"
+                        onclick={handleSort}
+                        data-key="Description">
+                        <a class="slds-th__action slds-text-link_reset" role="button" tabindex="0">
+                            <div
+                                class="slds-grid slds-grid_vertical-align-center slds-has-flexi-truncate">
+                                <span class="slds-truncate" title="Description">Description</span>
+                                <span class="slds-icon_container slds-icon-utility-arrowup">
+                                    <svg
+                                        class="slds-icon slds-icon-text-default slds-is-sortable__icon">
+                                        <use
+                                            xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#arrowup"></use>
+                                    </svg>
+                                </span>
+                            </div>
+                        </a>
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr
+                    class="slds-hint-parent"
+                    for:each={lineItemsData}
+                    for:item="c"
+                    key={c.Id}
+                    for:index="index">
+                    <td data-label="" class={c.IsEditedCell_Actions}>
+                        <div class="row-buttons" style="display: flex">
+                            <div style="position: relative">
+                                <span
+                                    class="slds-icon_container slds-icon_container_circle slds-icon-action-clone slds-m-right_xx-small p-5 cmp-button-clone"
+                                    data-id={c.Id}
+                                    onclick={handleCloneProduct}>
+                                    <svg
+                                        class="slds-icon slds-icon_xx-small"
+                                        aria-hidden="true"
+                                        data-id={c.Id}>
+                                        <use
+                                            xlink:href="/_slds/icons/action-sprite/svg/symbols.svg#clone"></use>
+                                    </svg>
+                                </span>
+                                <div
+                                    class="slds-popover slds-popover_tooltip slds-nubbin_bottom cmp-tooltip-clone"
+                                    role="tooltip">
+                                    <div class="slds-popover__body">Clone</div>
+                                </div>
+                            </div>
+                            <div style="position: relative">
+                                <span
+                                    class="slds-icon_container slds-icon_container_circle slds-icon-action-delete slds-m-right_xx-small p-5 cmp-button-delete"
+                                    data-id={c.Id}
+                                    onclick={handleDeleteProduct}>
+                                    <svg
+                                        class="slds-icon slds-icon_xx-small"
+                                        aria-hidden="true"
+                                        data-id={c.Id}>
+                                        <use
+                                            xlink:href="/_slds/icons/action-sprite/svg/symbols.svg#delete"></use>
+                                    </svg>
+                                </span>
+                                <div
+                                    class="slds-popover slds-popover_tooltip slds-nubbin_bottom cmp-tooltip-delete"
+                                    role="tooltip">
+                                    <div class="slds-popover__body">Delete</div>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td data-label="" class={c.IsEditedCell_ProductId}>
+                        <template if:true={c.IsNew}>
+                            <lightning-combobox
+                                name="progress"
+                                label=""
+                                value={c.ProductId}
+                                variant="label-hidden"
+                                options={c.ProductOptions}
+                                onchange={handleCellChange}
+                                data-id={c.Id}
+                                data-key="ProductId"
+                                required></lightning-combobox>
+                        </template>
+                        <template if:false={c.IsNew}>
+                            <p>{c.ProductLabel}</p>
+                        </template>
+                    </td>
+                    <td data-label="" class={c.IsEditedCell_RevenueCode}>
+                        <lightning-combobox
+                            name="progress"
+                            label=""
+                            value={c.RevenueCode}
+                            variant="label-hidden"
+                            placeholder=""
+                            options={c.RevenueCodeOptions}
+                            onchange={handleCellChange}
+                            data-id={c.Id}
+                            data-key="RevenueCode"
+                            required></lightning-combobox>
+                    </td>
+                    <td data-label="" class={c.IsEditedCell_StartDate}>
+                        <lightning-input
+                            type="date"
+                            name="StartDate"
+                            variant="label-hidden"
+                            value={c.StartDate}
+                            onchange={handleCellChange}
+                            data-id={c.Id}
+                            data-key="StartDate"
+                            min={currentDate}
+                            required></lightning-input>
+                    </td>
+                    <td data-label="" class={c.IsEditedCell_EndDate}>
+                        <lightning-input
+                            type="date"
+                            name="EndDate"
+                            variant="label-hidden"
+                            value={c.EndDate}
+                            onchange={handleCellChange}
+                            data-id={c.Id}
+                            data-key="EndDate"
+                            min={c.StartDate}
+                            required></lightning-input>
+                    </td>
+                    <td data-label="" class={c.IsEditedCell_Budget}>
+                        <lightning-input
+                            type="number"
+                            formatter="currency"
+                            step="0.01"
+                            variant="label-hidden"
+                            value={c.Budget}
+                            onblur={handleCellChange}
+                            data-id={c.Id}
+                            data-key="Budget"
+                            min="1"
+                            required></lightning-input>
+                    </td>
+                    <td data-label="" class={c.IsEditedCell_Description}>
+                        <lightning-input
+                            type="text"
+                            value={c.Description}
+                            variant="label-hidden"
+                            onchange={handleCellChange}
+                            data-id={c.Id}
+                            data-key="Description"
+                            max-length="4000"></lightning-input>
+                    </td>
+                </tr>
+                <template if:true={isDataEmpty}>
+                    <tr style="height: 100px">
+                        <td style="text-align: center" colspan="7">
+                            <h1 style="font-weight: 400; font-size: 1.2em">
+                                No records to display
+                            </h1>
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
+        <!-- </lightning-record-edit-form> -->
+    </div>
+
+    <template if:true={hasBeenModified}>
+        <div class="cmp-footer">
+            <lightning-button
+                class="slds-m-left_x-small"
+                label="Cancel"
+                onclick={handleReset}></lightning-button>
+            <div style="position: relative">
+                <lightning-button
+                    class="slds-m-left_x-small"
+                    variant="brand"
+                    label="Save"
+                    onclick={handleSave}></lightning-button>
+                <template if:true={showErrorsPopover}>
+                    <section
+                        aria-describedby="dialog-body-id-110"
+                        aria-labelledby="dialog-heading-id-1"
+                        class="slds-popover slds-popover_error slds-nubbin_bottom-left c-popover"
+                        role="dialog">
+                        <button
+                            class="slds-button slds-button_icon slds-button_icon-small slds-float_right slds-popover__close slds-button_icon-inverse"
+                            title="Close dialog"
+                            onclick={closePopover}>
+                            <svg class="slds-button__icon" aria-hidden="true">
+                                <use
+                                    xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#close"></use>
+                            </svg>
+                            <span class="slds-assistive-text">Close dialog</span>
+                        </button>
+                        <header class="slds-popover__header">
+                            <div class="slds-media slds-media_center slds-has-flexi-truncate">
+                                <div class="slds-media__figure">
+                                    <span class="slds-icon_container slds-icon-utility-error">
+                                        <svg class="slds-icon slds-icon_x-small" aria-hidden="true">
+                                            <use
+                                                xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#error"></use>
+                                        </svg>
+                                    </span>
+                                </div>
+                                <div class="slds-media__body">
+                                    <h2
+                                        class="slds-truncate slds-text-heading_medium"
+                                        id="dialog-heading-id-1"
+                                        title="We hit a snag.">
+                                        We hit a snag.
+                                    </h2>
+                                </div>
+                            </div>
+                        </header>
+                        <div class="slds-popover__body" style="padding-left: 12px">
+                            <ul class="slds-list_dotted">
+                                <li
+                                    for:each={popoverErrors}
+                                    for:item="e"
+                                    key={e}
+                                    class="slds-text-align_left">
+                                    {e}
+                                </li>
+                            </ul>
+                        </div>
+                    </section>
+                </template>
+            </div>
+        </div>
+    </template>
+    <template if:true={isNewOpportunityMode}>
+        <div class="slds-modal__footer cmp-modal-footer">
+            <!-- <button class="slds-button slds-button_neutral" aria-label="Cancel and close">
+                Cancel
+            </button> -->
+            <button
+                class="slds-button slds-button_brand"
+                onclick={handleModalFinish}
+                disabled={noSavedLineItems}>
+                Go to Opportunity
+            </button>
+        </div>
+    </template>
+</template>

@@ -1,0 +1,28 @@
+<apex:page controller="V2SA_Lead_Touches" sidebar="false">
+
+    
+	<apex:form >
+    	<apex:pageMessages id="messages" escape="false" />
+    
+		<apex:actionFunction name="executeAction" action="{!executeAction}" status="processing" />
+        <apex:actionStatus id="processing">
+         	<apex:facet name="start">
+             	<c:Statuscomponent text="Processing..." />
+         	</apex:facet>
+         	
+         	<apex:facet name="stop">
+         		Done.
+         		<apex:commandButton action="{!back}" value="Back to lead" id="theButton" rendered="{!alreadyRun}"/>
+         	</apex:facet>
+        </apex:actionStatus>
+        
+	</apex:form>
+	<apex:outputPanel rendered="{!not(alreadyRun)}">
+		<br /><br />
+		<h1>Processing.... Please wait.</h1>
+		<script type="text/javascript">
+ 			executeAction();
+ 	    </script>
+    </apex:outputPanel>
+    
+</apex:page>

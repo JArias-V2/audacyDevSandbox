@@ -1,0 +1,59 @@
+<template>
+    <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="modal-heading-01"
+        class="slds-modal slds-fade-in-open">
+        <div class="slds-modal__container">
+            <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse" onclick={handleClose}>
+                <svg class="slds-button__icon slds-button__icon_large" aria-hidden="true">
+                    <use xlink:href="/_slds/icons/utility-sprite/svg/symbols.svg#close"></use>
+                </svg>
+                <span class="slds-assistive-text">Cancel and close</span>
+            </button>
+            <div class="slds-modal__header">
+                <h1 id="modal-heading-01" class="slds-modal__title slds-hyphenate">Edit Notes</h1>
+            </div>
+            <div class="slds-modal__content slds-p-around_medium" id="modal-content-id-1">
+                
+                <lightning-record-edit-form
+                    object-api-name={objectApiName}
+                    record-id={participant.participantId}
+                    onsuccess={handleSuccess}
+                >
+                    <div class="slds-grid  slds-wrap">
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-output-field field-name="Name"> </lightning-output-field>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-output-field field-name="ParticipantType__c" read-only> </lightning-output-field>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-output-field field-name="Meeting__c" read-only> </lightning-output-field>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <lightning-output-field field-name="Participant_Name__c" read-only> </lightning-output-field>
+                        </div>
+                        <div class="slds-col slds-size_2-of-2">
+                            <lightning-input-field onchange={handleChange} field-name="Participant_Notes__c"> </lightning-input-field>
+                        </div>
+                        <template if:true={participant.participantId}>
+                            <div style="
+                                font-size: 11px;
+                                font-style: italic;
+                                text-align: right;
+                                float: right;
+                                padding: 0 10px 10px 0;
+                                margin-top: -10px;" class="slds-col slds-size_2-of-2">{autosaveLabel}</div>
+                        </template>
+                    </div>
+                    
+                </lightning-record-edit-form>
+
+               
+            </div>
+            <div class="slds-modal__footer">
+                <button class="slds-button slds-button_neutral" onclick={handleClose} aria-label="Cancel and close">Cancel</button>
+                <button class="slds-button slds-button_brand" onclick={handleSubmit} type="submit">Save</button>
+            </div>
+        </div>
+    </section>
+    <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+</template>

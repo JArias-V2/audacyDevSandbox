@@ -1,0 +1,26 @@
+<apex:page standardController="Advisr_Campaign__c" recordSetVar="campaigns">
+  <apex:includeLightning />
+
+  <div id="lightning"></div>
+
+  <script>
+    let recordIds = [
+      <apex:repeat value="{!selected}" var="campaign">
+        '{!campaign.Id}',
+      </apex:repeat>
+    ];
+    $Lightning.use("c:advisr_SetPrimaryCampaignApp", function () {
+      $Lightning.createComponent(
+        "c:advisr_setPrimaryCampaignAction",
+        {
+          recordIds,
+          opportunityId: "{!$CurrentPage.parameters.id}"
+        },
+        "lightning",
+        function (cmp) {
+          console.log("component was created");
+        }
+      );
+    });
+  </script>
+</apex:page>

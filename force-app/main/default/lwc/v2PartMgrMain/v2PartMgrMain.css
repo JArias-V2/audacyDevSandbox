@@ -1,0 +1,16 @@
+.main-container {
+    height: 100%;
+    height: -moz-available;
+    height: -webkit-fill-available;
+    height: fill-available;
+    padding: 10px;
+}
+
+.picklist label {
+    display: inline-block;
+}
+
+.picklist div:first-of-type {
+    display: inline-block;
+    width: calc(100% - 42px);
+}

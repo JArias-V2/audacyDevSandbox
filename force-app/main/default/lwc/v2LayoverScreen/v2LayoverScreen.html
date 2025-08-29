@@ -1,0 +1,28 @@
+<template>
+    <div role="dialog" class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container" style="max-width: unset; width: 75%;">
+                <div class="slds-modal__header">
+                    <button class="slds-button slds-modal__close slds-button--icon-inverse" title="Close" onclick={closeModal}>
+                        <lightning-icon  variant="inverse" icon-name="utility:close" size="x-small" alternative-text="Close icon"></lightning-icon>
+                        <span class="slds-assistive-text">Close</span>
+                    </button>
+                    <h2 id="header43" class="slds-text-heading--medium">Participants Results</h2>
+                </div>
+                <div id="modal-content" class="slds-modal__content slds-p-around--medium" style="height: 90%;">
+                    <div>
+                        <c-v2-layover-table viapicklist={viapicklist} onselectedparticipant={handleSelectedParticipant}
+                            onparticipantadded={sendEventAddedParticipant} onparticipantremoved={sendEventRemovedParticipant}>
+                        </c-v2-layover-table>
+                    </div>
+                </div>
+                <div if:false={viapicklist} class="slds-modal__footer">
+                    <div>
+                        <lightning-button onclick={closeModal}
+                            label="Cancel">
+                        </lightning-button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <div class="slds-backdrop slds-backdrop_open"></div>
+</template>

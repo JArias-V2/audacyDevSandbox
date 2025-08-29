@@ -1,0 +1,21 @@
+.icon-hidden {
+    display: none;
+}
+
+.check-icon {
+    display: inline;
+    background-color: #07a59a !important;
+}
+
+.icon-visible:hover .icon-hidden {
+    display: inline;
+}
+
+.icon-visible:hover .check-icon {
+    display: none;
+}
+
+.icon-visible {
+    margin-right: 3px;
+    display: inline;
+}

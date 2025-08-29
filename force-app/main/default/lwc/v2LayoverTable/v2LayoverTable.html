@@ -1,0 +1,24 @@
+<template>
+    <table class="search-products-table slds-table slds-table_bordered slds-table_striped slds-table_cell-buffer slds-table_fixed-layout">
+        <thead>
+            <tr class="slds-text-title--caps">
+                <!-- <th scope="col" class="action-check" if:true={viapicklist}>ACTION</th>    -->
+                <th scope="col" class="action-check" style="width: 8%;">ACTION</th>   
+                <th scope="col">NAME</th> 
+                <th scope="col">TYPE</th> 
+                <th scope="col">ACCOUNT</th> 
+                <th scope="col">TITLE</th>      
+                <!--<th scope="col">JOB FUNCTION</th>     -->
+            </tr>
+        </thead>              
+        <tbody>                                
+            <template for:each={candidatesList} for:item="participant" for:index="index">
+                <c-v2-layover-row class="layover-row" style="display: contents;" key={participant.participantId} viapicklist={viapicklist}
+                    onselectedparticipant={handleSelectedParticipant}
+                    participant={participant} onparticipantadded={sendEventAddedParticipant} onparticipantremoved={sendEventRemovedParticipant}>
+                </c-v2-layover-row>
+            </template>
+        </tbody>
+    </table>
+    
+</template>
