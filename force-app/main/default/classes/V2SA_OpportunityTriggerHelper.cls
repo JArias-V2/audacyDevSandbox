@@ -5,7 +5,6 @@ public without sharing class V2SA_OpportunityTriggerHelper {
     private Set<String> opportunityOpenStages;
     private List<Advertiser_Direct_Agency_Account__c> advertiserDirectAgencyAccounts;
     private List<OpportunityLineItem> relatedOlis;
-    private List<OpportunitySplit> opportunitySplits;
     private Id agencyRecordTypeId;
 
     /**
@@ -28,8 +27,6 @@ public without sharing class V2SA_OpportunityTriggerHelper {
 
         List<OpportunityLineItem> olis = getRelatedOlis(opportunity);
 
-        List<OpportunitySplit> opportunitySplits  = getOpportunitySplits(opportunity.Id);
-
         Id advertiserDirectAgencyId;
 
         if(isWorkingWithAgency(opportunity.Agency__r.RecordTypeId)){
@@ -41,6 +38,7 @@ public without sharing class V2SA_OpportunityTriggerHelper {
             );
             opportunity.Agency__c = null;
         }
+            
         System.enqueueJob(new V2SA_SendDataToBoostrQueueable(opportunity, olis, advertiserDirectAgencyId, primaryAdvisorCampaignLink, namedCredential));         
     }
 
@@ -197,27 +195,5 @@ public without sharing class V2SA_OpportunityTriggerHelper {
             return '';
         }
         return primaryAdvisorCampaign.Advisr_Campaign_Url__c;
-    }
-
-    /**
-     * @description Gets the Opportunity Splits related to the Opportunity.
-     * @param opportunityId Opportunity ID to search related Opportunity Splits
-     * @return List<OpportunitySplit>
-     */
-    private List<OpportunitySplit> getOpportunitySplits(Id opportunityId){
-        if (opportunitySplits == null || opportunitySplits.size() == 0){
-            opportunitySplits = new List<OpportunitySplit>([
-                SELECT 
-                    Id,
-                    OpportunityId,
-                    SplitOwnerId,
-                    SplitPercentage
-                FROM OpportunitySplit
-                WHERE 
-                    OpportunityId = :opportunityId
-                    AND SplitTypeId = '1491G000000XZAWQA4'
-            ]);
-        }
-        return opportunitySplits;
     }
 }
