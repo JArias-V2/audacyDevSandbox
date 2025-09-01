@@ -41,7 +41,7 @@ public without sharing class V2SA_OpportunityTriggerHelper {
             );
             opportunity.Agency__c = null;
         }
-        System.enqueueJob(new V2SA_SendDataToBoostrQueueable(opportunity, olis, advertiserDirectAgencyId, primaryAdvisorCampaignLink, namedCredential));         
+        System.enqueueJob(new V2SA_SendDataToBoostrQueueable(opportunity, olis, opportunitySplits, advertiserDirectAgencyId, primaryAdvisorCampaignLink, namedCredential));         
     }
 
     /**
