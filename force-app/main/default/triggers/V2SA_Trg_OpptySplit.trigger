@@ -14,7 +14,7 @@ trigger V2SA_Trg_OpptySplit on OpportunitySplit (after update) {
 	}
     if(Trigger.isAfter){
         if(Trigger.isUpdate){
-            V2SA_OpportunitySplitTriggerHandler.afterUpdate(opptySplits, mapOldValuesById);
+            V2SA_OpportunitySplitTriggerHandler.afterUpdate(mapNew, mapOld);
     }
 }
 }

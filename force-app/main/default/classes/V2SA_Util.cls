@@ -22,6 +22,7 @@ public class V2SA_Util{
 	public static Boolean needToRunTigger(Set<String> setOfFields, map<Id, sObject> mapObjectForExecute, Map<Id, sObject> mapOldObjectForExecute, Set<Id> alreadyExecutedBefore, Set<Id> alreadyExecutedAfter) {
 		return needToRunTrigger(setOfFields, mapObjectForExecute, mapOldObjectForExecute,  alreadyExecutedBefore, alreadyExecutedAfter);
 	}
+
 	/**
 	 * @description Called to check, if the trigger is executing first time in context on the same data.
 	 * 
@@ -100,6 +101,7 @@ public class V2SA_Util{
 					}
 				}
 			}
+
 		}
 		// if there are not records for execute, we do not need run trigger
 		if (mapObjectForExecute.isEmpty() && mapOldObjectForExecute.isEmpty()) {

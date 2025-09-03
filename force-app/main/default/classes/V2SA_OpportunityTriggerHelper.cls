@@ -4,8 +4,6 @@
 public without sharing class V2SA_OpportunityTriggerHelper {    
     private Set<String> opportunityOpenStages;
     private List<Advertiser_Direct_Agency_Account__c> advertiserDirectAgencyAccounts;
-    private List<OpportunityLineItem> relatedOlis;
-    private List<OpportunitySplit> opportunitySplits;
     private Id agencyRecordTypeId;
 
     /**
@@ -143,25 +141,22 @@ public without sharing class V2SA_OpportunityTriggerHelper {
 	 * @return List<OpportunityLineItem>
 	 */
     private List<OpportunityLineItem> getRelatedOlis(Opportunity opportunity){
-        if(relatedOlis == null || relatedOlis.size() == 0){
-            relatedOlis = new List<OpportunityLineItem>([
-                SELECT 
-                    Id,
-                    Product2Id,
-                    Flight_Start_Date__c, 
-                    Flight_End_Date__c,
-                    TotalPrice,
-                    OpportunityId
-                FROM OpportunityLineItem
-                WHERE 
-                    OpportunityId = :opportunity.Id
-                    AND (
-                        Line_Item_Type__c = 'Podcast'
-                        OR Line_Item_Type__c = 'Digital'
-                    )
-            ]);
-        }
-        return relatedOlis;
+        return [
+            SELECT 
+                Id,
+                Product2Id,
+                Flight_Start_Date__c, 
+                Flight_End_Date__c,
+                TotalPrice,
+                OpportunityId
+            FROM OpportunityLineItem
+            WHERE 
+                OpportunityId = :opportunity.Id
+                AND (
+                    Line_Item_Type__c = 'Podcast'
+                    OR Line_Item_Type__c = 'Digital'
+                )
+        ];
     }
 
     /**
@@ -205,19 +200,16 @@ public without sharing class V2SA_OpportunityTriggerHelper {
      * @return List<OpportunitySplit>
      */
     private List<OpportunitySplit> getOpportunitySplits(Id opportunityId){
-        if (opportunitySplits == null || opportunitySplits.size() == 0){
-            opportunitySplits = new List<OpportunitySplit>([
-                SELECT 
-                    Id,
-                    OpportunityId,
-                    SplitOwnerId,
-                    SplitPercentage
-                FROM OpportunitySplit
-                WHERE 
-                    OpportunityId = :opportunityId
-                    AND SplitTypeId = '1491G000000XZAWQA4'
-            ]);
-        }
-        return opportunitySplits;
+        return [
+            SELECT 
+                Id,
+                OpportunityId,
+                SplitOwnerId,
+                SplitPercentage
+            FROM OpportunitySplit
+            WHERE 
+                OpportunityId = :opportunityId
+                AND SplitTypeId = '1491G000000XZAWQA4'
+        ];
     }
 }

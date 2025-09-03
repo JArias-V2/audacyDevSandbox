@@ -6,17 +6,27 @@ public without sharing class V2SA_OpportunitySplitTriggerHandler {
     
     public static Set<Id> alreadyExecutedBefore = new Set<Id> ();
     public static Set<Id> alreadyExecutedAfter = new Set<Id> ();
-    public static Set<Id> opportunityIds = new Set<Id>();
     
-    public static void afterUpdate(List<OpportunitySplit> opptySplits, Map<Id, OpportunitySplit> mapOldValuesById){
-        List<OpportunitySplit> opportunitySplits = [
-            SELECT 
-                Id,
-                SplitOwnerId,
-                SplitPercentage
-                FROM OpportunitySplit
-                WHERE Id IN :opptySplits
-        ];
+    public static void afterUpdate(Map<Id, OpportunitySplit> mapNewValuesById, Map<Id, OpportunitySplit> mapOldValuesById){
+        if (mapOldValuesById.isEmpty()) {
+            return;
+        }
+
+        Set<Id> opportunityIds = new Set<Id>();
+
+        for(Id splitId : mapOldValuesById.keySet()){
+            opportunityIds.add(mapNewValuesById.get(splitId).OpportunityId);
+        }
+        
+        Map<Id,Opportunity> opptysWithBoostrIdMap = new Map<Id,Opportunity>([                
+                SELECT Id, Boostr_Deal_Id__c
+                FROM Opportunity
+                WHERE Id IN :opportunityIds AND Boostr_Deal_Id__c != null]);
+
+        if (opptysWithBoostrIdMap.isEmpty()) {
+            return;
+        }
+
         NamedCredential namedCredential = [
 			SELECT 
 				DeveloperName, 
@@ -25,26 +35,10 @@ public without sharing class V2SA_OpportunitySplitTriggerHandler {
 			WHERE DeveloperName = 'Boostr_Legacy'
 			LIMIT 1];
         V2SA_OpportunitySplitTriggerHelper triggerHelper = new V2SA_OpportunitySplitTriggerHelper();
-        for(OpportunitySplit split : opportunitySplits){
-            
-            if(split.SplitOwnerId != mapOldValuesById.get(split.Id).SplitOwnerId ||
-            split.SplitPercentage != mapOldValuesById.get(split.Id).SplitPercentage){
-                opportunityIds.add(split.OpportunityId);
-            }
-        }
-        
-        Map<Id,Opportunity> opptysMap = new Map<Id,Opportunity>([                
-                SELECT 
-                    Id,
-                    Boostr_Deal_Id__c
-                    FROM Opportunity
-                    WHERE Id IN :opportunityIds]);
-        for(OpportunitySplit oppSplit : opportunitySplits){
-            if(opptysMap.containsKey(oppSplit.OpportunityId)){
-                Opportunity parentOpp = opptysMap.get(oppSplit.OpportunityId);
-                if(parentOpp.Boostr_Deal_Id__c != null && String.isNotEmpty(parentOpp.Boostr_Deal_Id__c)){
-                    triggerHelper.sendSplitToBoostr(oppSplit, namedCredential);
-                }
+        for(Id splitId : mapOldValuesById.keySet()){
+            OpportunitySplit changedSplit = mapNewValuesById.get(splitId);
+            if(opptysWithBoostrIdMap.containsKey(changedSplit.OpportunityId)){
+                triggerHelper.sendSplitToBoostr(changedSplit, namedCredential);
             }
         }
     }

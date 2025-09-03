@@ -84,15 +84,6 @@ public without sharing class V2SA_OpportunityTriggerHandler {
 				AND Advisr_Campaign_Is_Primary__c = true
 		];
 
-		/*List<OpportunitySplit> opptySplits = [
-			SELECT
-				OpportunityId,
-				UserId,
-				SplitOwnerId,
-				SplitPercentage
-			FROM OpportunitySplit
-			WHERE OpportunityId IN :opptiesNewValues];
-		*/
 		Map<Id, Advisr_Campaign__c> mapAdvisorCampaignByOppty = new Map<Id, Advisr_Campaign__c>();
 
 		for (Advisr_Campaign__c advisorCampaign : primaryAdvisorCampaigns) {
